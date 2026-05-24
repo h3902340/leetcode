@@ -5,26 +5,28 @@ using namespace std;
 #define KRED "\x1B[31m"
 #define KGRN "\x1B[32m"
 
+const int U = 256;
+bool se[U + 1];
 class Solution {
-public:
+   public:
     int passwordStrength(string password) {
-        unordered_set<char>se;
-        int res=0;
-        for(auto&c:password){
-            if(!se.count(c)){
-                if('a'<=c&&c<='z'){
+        memset(se, 0, sizeof(se));
+        int res = 0;
+        for (auto& c : password) {
+            if (!se[c]) {
+                if ('a' <= c && c <= 'z') {
                     res++;
                 }
-                if('A'<=c&&c<='Z'){
-                    res+=2;
+                if ('A' <= c && c <= 'Z') {
+                    res += 2;
                 }
-                if('0'<=c&&c<='9'){
-                    res+=3;
+                if ('0' <= c && c <= '9') {
+                    res += 3;
                 }
-                if(c=='!'||c=='@'||c=='#'||c=='$'){
-                    res+=5;
+                if (c == '!' || c == '@' || c == '#' || c == '$') {
+                    res += 5;
                 }
-                se.insert(c);
+                se[c] = true;
             }
         }
         return res;
