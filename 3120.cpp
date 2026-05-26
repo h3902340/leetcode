@@ -5,27 +5,21 @@ using namespace std;
 #define KRED "\x1B[31m"
 #define KGRN "\x1B[32m"
 
-const int C = 26;
-int cnt[C];
 class Solution {
    public:
     int numberOfSpecialChars(string word) {
         int n = word.size();
         int res = 0;
+        int a = 0;
+        int b = 0;
         for (int i = 0; i < n; i++) {
             if (word[i] >= 'a' && word[i] <= 'z') {
-                cnt[word[i] - 'a'] |= 1;
+                a |= (1 << (word[i] - 'a'));
             } else if (word[i] >= 'A' && word[i] <= 'Z') {
-                cnt[word[i] - 'A'] |= 2;
+                b |= (1 << (word[i] - 'A'));
             }
         }
-        for (int i = 0; i < C; i++) {
-            if (cnt[i] == 3) {
-                res++;
-            }
-            cnt[i] = 0;
-        }
-        return res;
+        return __builtin_popcount(a & b);
     }
 };
 
