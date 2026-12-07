@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "LeetCode Workspace Connector",
+  "description": "Connects your signed-in LeetCode session to the LeetCode Workspace extension in VS Code.",
+  "version": "0.1.0",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA2It1o0YCUpMNNuqAa2wG7aoFNNzTas0UTFgIswTqaFkr1vpHu1jHtGC3IbWbyQau+nzg1lO8si8JycxE122ky+v54JzejJpVWO13jZN0JF1nCqCyEFV5MWT7739T9FUrkr6Tc6jnlRdaKEo2MGds/1C6X3QeoVYhGpLg3gAKsw4NQnCBaqvSZckkHttRfY7tJPHZOgYpbwnaxzdGDRwb2RmvKn8sHk26XZQfR8nriBmUz6jZ+AI12WOxzxTK4gOIaw3NVjG+q+KlIccNgZEpdBq5RQJpJx1JFZSlfWWVBUqYogkYt5hG4UaqBCmIosx0ub//wIiSFuM36K6tDJr5mwIDAQAB",
+  "permissions": ["cookies"],
+  "host_permissions": ["https://leetcode.com/*", "http://127.0.0.1/*"],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; connect-src http://127.0.0.1:*"
+  }
+}

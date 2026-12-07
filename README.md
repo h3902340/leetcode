@@ -1,13 +1,5 @@
-jiahojian0228's leetcode solutions
+# LeetCode solutions
 
+For daily practice and contests in VS Code, use [LeetCode Workspace](vscode-extension/README.md). Open a problem to create or reuse its C++ solution file, run the provided examples, and submit through the extension.
 
-Compile static libraries:
-bash ./lib.sh
-
-
-Create new problem:
-bash ./new.sh xxxx
-
-
-Compile & Run solution (xxxx is the problem number):
-bash ./exe.sh xxxx
+The existing C++ drivers also run from VS Code with **LeetCode: Run Existing C++ Test Driver**.

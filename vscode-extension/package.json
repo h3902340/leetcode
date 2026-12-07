@@ -1,0 +1,208 @@
+{
+  "name": "leetcode-workspace",
+  "displayName": "LeetCode Workspace",
+  "description": "Browse LeetCode, solve in C++, run examples, and submit from VS Code.",
+  "version": "0.1.8",
+  "publisher": "jiahojian",
+  "engines": {
+    "vscode": "^1.96.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "main": "./out/extension.js",
+  "activationEvents": [
+    "onLanguage:cpp"
+  ],
+  "extensionKind": [
+    "ui"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "Browsing is available. Opening, running, and submitting workspace code requires a trusted workspace."
+    },
+    "virtualWorkspaces": false
+  },
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "leetcodeWorkspace",
+          "title": "LeetCode",
+          "icon": "resources/activity.svg"
+        }
+      ],
+      "panel": [
+        {
+          "id": "leetcodeWorkspaceResults",
+          "title": "LeetCode Results",
+          "icon": "resources/activity.svg"
+        }
+      ]
+    },
+    "views": {
+      "leetcodeWorkspace": [
+        {
+          "id": "leetcodeWorkspace.home",
+          "name": "LeetCode Workspace"
+        }
+      ],
+      "leetcodeWorkspaceResults": [
+        {
+          "id": "leetcodeWorkspace.results",
+          "name": "Results",
+          "type": "webview"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "lcWorkspace.practice",
+        "title": "Open Practice",
+        "category": "LeetCode"
+      },
+      {
+        "command": "lcWorkspace.daily",
+        "title": "Open Daily Problem",
+        "category": "LeetCode"
+      },
+      {
+        "command": "lcWorkspace.search",
+        "title": "Browse Problems",
+        "category": "LeetCode"
+      },
+      {
+        "command": "lcWorkspace.plans",
+        "title": "Open a Study Plan",
+        "category": "LeetCode"
+      },
+      {
+        "command": "lcWorkspace.contests",
+        "title": "Browse Contests",
+        "category": "LeetCode"
+      },
+      {
+        "command": "lcWorkspace.profile",
+        "title": "Open Profile",
+        "category": "LeetCode"
+      },
+      {
+        "command": "lcWorkspace.signIn",
+        "title": "Sign In",
+        "category": "LeetCode"
+      },
+      {
+        "command": "lcWorkspace.setupChrome",
+        "title": "Set Up Chrome Sign-In",
+        "category": "LeetCode"
+      },
+      {
+        "command": "lcWorkspace.importSession",
+        "title": "Import Browser Session",
+        "category": "LeetCode"
+      },
+      {
+        "command": "lcWorkspace.disconnect",
+        "title": "Disconnect LeetCode Session",
+        "category": "LeetCode"
+      },
+      {
+        "command": "lcWorkspace.statement",
+        "title": "Show Problem Statement",
+        "category": "LeetCode"
+      },
+      {
+        "command": "lcWorkspace.runLocal",
+        "title": "Run Examples Locally",
+        "icon": "$(beaker)",
+        "category": "LeetCode"
+      },
+      {
+        "command": "lcWorkspace.runRemote",
+        "title": "Run Examples on LeetCode",
+        "icon": "$(play)",
+        "category": "LeetCode"
+      },
+      {
+        "command": "lcWorkspace.runCustom",
+        "title": "Run Clipboard Test Input on LeetCode",
+        "category": "LeetCode"
+      },
+      {
+        "command": "lcWorkspace.submit",
+        "title": "Submit Solution",
+        "icon": "$(cloud-upload)",
+        "category": "LeetCode"
+      },
+      {
+        "command": "lcWorkspace.checkVerdict",
+        "title": "Check Verdict",
+        "category": "LeetCode"
+      },
+      {
+        "command": "lcWorkspace.copy",
+        "title": "Copy Submission Code",
+        "category": "LeetCode"
+      },
+      {
+        "command": "lcWorkspace.existing",
+        "title": "Run Existing C++ Test Driver",
+        "category": "LeetCode"
+      }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "lcWorkspace.runLocal",
+          "when": "lcWorkspace.solutionEditor && resourceLangId == cpp && isWorkspaceTrusted",
+          "group": "navigation@31"
+        },
+        {
+          "command": "lcWorkspace.runRemote",
+          "when": "lcWorkspace.solutionEditor && resourceLangId == cpp && isWorkspaceTrusted",
+          "group": "navigation@32"
+        },
+        {
+          "command": "lcWorkspace.submit",
+          "when": "lcWorkspace.solutionEditor && resourceLangId == cpp && isWorkspaceTrusted",
+          "group": "navigation@33"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "LeetCode Workspace",
+      "properties": {
+        "lcWorkspace.username": {
+          "type": "string",
+          "default": "",
+          "description": "Public LeetCode username for the stats view while disconnected."
+        },
+        "lcWorkspace.compiler": {
+          "type": "string",
+          "default": "clang++",
+          "description": "C++ compiler executable or absolute path for local tests. Builds use C++23.",
+          "scope": "machine-overridable"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsc -p .",
+    "vscode:prepublish": "npm run build"
+  },
+  "dependencies": {
+    "sanitize-html": "^2.17.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@types/sanitize-html": "^2.16.0",
+    "@types/vscode": "~1.96.0",
+    "typescript": "^5.9.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/h3902340/leetcode.git",
+    "directory": "vscode-extension"
+  }
+}
