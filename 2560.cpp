@@ -47,14 +47,3 @@ public:
         return minMax;
     }
 };
-
-vector<int> nums = {2, 3, 5, 9};
-int k = 2;
-
-int main()
-{
-    Solution sol;
-    int ans = sol.minCapability(nums, k);
-    printf("ans = %d\n", ans); // 5
-    return 0;
-}

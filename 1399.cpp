@@ -1,4 +1,4 @@
-#include <_printf.h>
+#include <cstdio>
 
 int a[5][37]{0};
 int b[6]{0};
@@ -71,13 +71,3 @@ public:
         return maxGroupCount;
     }
 };
-
-int n = 13; // 4
-
-int main()
-{
-    Solution sol;
-    int ans = sol.countLargestGroup(n);
-    printf("ans = %d\n", ans);
-    return 0;
-}

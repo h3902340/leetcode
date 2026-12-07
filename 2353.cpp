@@ -1,9 +1,5 @@
-#include "Jutil.h"
 using namespace std;
 
-#define KNRM "\x1B[0m"
-#define KRED "\x1B[31m"
-#define KGRN "\x1B[32m"
 
 struct Food {
     string name;
@@ -63,49 +59,3 @@ class FoodRatings {
         return "";
     }
 };
-
-int main() {
-    string problemName = "2353";
-    auto begin = jtimer();
-    vector<string> cmd = {"FoodRatings",  "highestRated", "highestRated",
-                          "changeRating", "highestRated", "changeRating",
-                          "highestRated"};
-    vector<string> keys = {"",         "korean", "japanese", "sushi",
-                           "japanese", "ramen",  "japanese"};
-    vector<int> values = {0, 0, 0, 16, 0, 16, 0};
-    vector<string> foods = {"kimchi",   "miso",  "sushi",
-                            "moussaka", "ramen", "bulgogi"};
-    vector<string> cuisunes = {"korean", "japanese", "japanese",
-                               "greek",  "japanese", "korean"};
-    vector<int> ratings = {9, 12, 8, 15, 14, 7};
-    vector<string> ans = {"", "kimchi", "ramen", "", "sushi", "", "ramen"};
-    FoodRatings sol(foods, cuisunes, ratings);
-    bool allPass = true;
-    int caseCount = 0;
-    int passCount = 0;
-    printf("Case %d\n", ++caseCount);
-    for (int i = 0; i < cmd.size(); i++) {
-        string& e = cmd[i];
-        if (e == "FoodRatings") {
-            // sol = FoodRatings(foods, cuisunes, ratings);
-        } else if (e == "highestRated") {
-            if (sol.highestRated(keys[i]) != ans[i]) {
-                printf("res:%s,ans:%s\n", sol.highestRated(keys[i]).c_str(),
-                       ans[i].c_str());
-                allPass = false;
-                break;
-            }
-        } else if (e == "changeRating") {
-            sol.changeRating(keys[i], values[i]);
-        }
-    }
-    if (allPass) {
-        passCount++;
-        printf("%sALL CORRECT [%d/%d]\n%s", KGRN, passCount, caseCount, KNRM);
-    } else {
-        printf("%sWRONG ANSWER [%d/%d]\n%s", KRED, passCount, caseCount, KNRM);
-    }
-    auto end = jtimer();
-    jprint_time(begin, end);
-    return 0;
-}

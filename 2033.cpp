@@ -55,14 +55,3 @@ public:
         return ans;
     }
 };
-
-vector<vector<int>> grid = {{931, 128}, {639, 712}};
-int x = 73;
-
-int main()
-{
-    Solution sol;
-    int ans = sol.minOperations(grid, x);
-    printf("ans = %d\n", ans); // 12
-    return 0;
-}

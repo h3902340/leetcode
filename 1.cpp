@@ -25,14 +25,3 @@ public:
         return ans;
     }
 };
-
-vector<int> nums = {2, 7, 11, 15};
-int target = 9;
-
-int main()
-{
-    Solution sol;
-    vector<int> ans = sol.twoSum(nums, target);
-    printf("ans = [%d, %d]\n", ans[0], ans[1]); // [0, 1]
-    return 0;
-}

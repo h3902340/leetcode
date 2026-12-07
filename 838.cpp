@@ -74,12 +74,3 @@ public:
 };
 
 // "LL.RR.LLRRLL.."
-string dominoes = ".L.R...LR..L..";
-
-int main()
-{
-    Solution sol;
-    string ans = sol.pushDominoes(dominoes);
-    printf("ans = %s\n", ans.c_str());
-    return 0;
-}

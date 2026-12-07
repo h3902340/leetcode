@@ -50,14 +50,3 @@ public:
         return ans;
     }
 };
-
-vector<int> nums1 = {2, 0, 1, 3};
-vector<int> nums2 = {0, 1, 2, 3};
-
-int main()
-{
-    Solution sol;
-    long long ans = sol.goodTriplets(nums1, nums2);
-    printf("ans = %lld\n", ans); // 1
-    return 0;
-}

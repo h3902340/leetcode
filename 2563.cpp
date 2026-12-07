@@ -72,15 +72,3 @@ private:
 // vector<int> nums = {1, 7, 9, 2, 5}; // ans = 1
 // int lower = 11;
 // int upper = 11;
-
-vector<int> nums = {-2, -6, 4, 0, -1000000000, -1000000000, -1000000000, -1000000000}; // ans = 6
-int lower = -15;
-int upper = 15;
-
-int main()
-{
-    Solution sol;
-    long long ans = sol.countFairPairs(nums, lower, upper);
-    printf("ans = %lld\n", ans);
-    return 0;
-}

@@ -27,13 +27,3 @@ public:
         return max;
     }
 };
-
-string s = "abcabcbb";
-
-int main()
-{
-    Solution sol;
-    int ans = sol.lengthOfLongestSubstring(s);
-    printf("ans = %d\n", ans); // 3
-    return 0;
-}

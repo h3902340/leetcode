@@ -78,14 +78,3 @@ public:
         return ans;
     }
 };
-
-int n = 6;
-vector<vector<int>> edges = {{0, 1}, {0, 2}, {1, 2}, {3, 4}};
-
-int main()
-{
-    Solution sol;
-    int ans = sol.countCompleteComponents(n, edges);
-    printf("ans = %d\n", ans);
-    return 0;
-}

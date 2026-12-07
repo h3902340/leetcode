@@ -127,14 +127,3 @@ public:
         return ans;
     }
 };
-
-vector<int> nums = {19, 12, 14, 6, 10, 18};
-int k = 3;
-
-int main()
-{
-    Solution sol = Solution();
-    int ans = sol.maximumScore(nums, k);
-    printf("ans = %d\n", ans); // 4788
-    return 0;
-}

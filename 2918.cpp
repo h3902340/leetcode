@@ -49,12 +49,3 @@ class Solution {
 };
 
 // 12
-vector<int> nums1 = {3, 2, 0, 1, 0};
-vector<int> nums2 = {6, 5, 0};
-
-int main() {
-    Solution sol;
-    long long ans = sol.minSum(nums1, nums2);
-    printf("ans = %lld\n", ans);
-    return 0;
-}

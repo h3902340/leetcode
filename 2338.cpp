@@ -1,4 +1,4 @@
-#include <_printf.h>
+#include <cstdio>
 
 const int M = 10001;
 const int DMAX = 14;
@@ -109,17 +109,3 @@ public:
 
 // int n = 5; // 11
 // int maxValue = 3;
-
-int n = 184; // 510488787
-int maxValue = 389;
-
-// int n = 5878; // 465040898
-// int maxValue = 2900;
-
-int main()
-{
-    Solution sol;
-    int ans = sol.idealArrays(n, maxValue);
-    printf("ans = %d\n", ans);
-    return 0;
-}

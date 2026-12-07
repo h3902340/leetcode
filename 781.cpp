@@ -24,13 +24,3 @@ public:
         return ans;
     }
 };
-
-vector<int> answers = {1, 1, 2};
-
-int main()
-{
-    Solution sol;
-    int ans = sol.numRabbits(answers);
-    printf("ans = %d\n", ans); // 5
-    return 0;
-}

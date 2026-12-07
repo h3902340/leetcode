@@ -59,13 +59,3 @@ public:
         return i;
     }
 };
-
-vector<int> nums = {1, 2, 2, 2};
-
-int main()
-{
-    Solution sol;
-    int ans = sol.minimumIndex(nums);
-    printf("ans = %d\n", ans); // 2
-    return 0;
-}

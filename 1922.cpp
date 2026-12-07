@@ -1,4 +1,4 @@
-#include <_printf.h>
+#include <cstdio>
 class Solution
 {
 public:
@@ -26,13 +26,3 @@ private:
         return (temp * temp) % m;
     }
 };
-
-long long n = 50;
-
-int main()
-{
-    Solution sol;
-    int ans = sol.countGoodNumbers(n);
-    printf("ans = %d\n", ans); // 564908303
-    return 0;
-}

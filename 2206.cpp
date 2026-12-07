@@ -21,13 +21,3 @@ public:
         return result;
     }
 };
-
-vector<int> nums = {3, 2, 3, 2, 2, 2};
-
-int main()
-{
-    Solution sol;
-    bool ans = sol.divideArray(nums);
-    printf("ans = %d\n", ans == true); // 1
-    return 0;
-}

@@ -34,18 +34,3 @@ public:
         return ans;
     }
 };
-
-string s = "ababcbacadefegdehijhklij";
-
-int main()
-{
-    Solution sol;
-    vector<int> ans = sol.partitionLabels(s);
-    printf("ans = [%d", ans[0]);
-    for (int i = 1; i < ans.size(); i++)
-    {
-        printf(", %d", ans[i]);
-    }
-    printf("]\n");
-    return 0;
-}

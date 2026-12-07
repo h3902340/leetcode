@@ -1,4 +1,4 @@
-#include <_printf.h>
+#include <cstdio>
 #include <vector>
 using namespace std;
 
@@ -28,14 +28,3 @@ public:
         return ans;
     }
 };
-
-int low = 1200;
-int high = 1230;
-
-int main()
-{
-    Solution sol;
-    int ans = sol.countSymmetricIntegers(low, high);
-    printf("ans: %d\n", ans); // 4
-    return 0;
-}

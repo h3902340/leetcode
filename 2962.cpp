@@ -37,14 +37,3 @@ public:
         return ans;
     }
 };
-
-vector<int> nums = {1, 3, 2, 3, 3}; // 6
-int k = 2;
-
-int main()
-{
-    Solution sol;
-    long long ans = sol.countSubarrays(nums, k);
-    printf("ans = %lld\n", ans);
-    return 0;
-}

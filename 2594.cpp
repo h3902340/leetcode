@@ -46,14 +46,3 @@ public:
         return minTime;
     }
 };
-
-vector<int> ranks = {4, 2, 3, 1};
-int cars = 10;
-
-int main()
-{
-    Solution sol;
-    long long ans = sol.repairCars(ranks, cars);
-    printf("ans = %lld\n", ans); // 16
-    return 0;
-}

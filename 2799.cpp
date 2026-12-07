@@ -37,13 +37,3 @@ public:
         return ans;
     }
 };
-
-vector<int> nums = {1, 3, 1, 2, 2}; // 4
-
-int main()
-{
-    Solution sol;
-    int ans = sol.countCompleteSubarrays(nums);
-    printf("ans = %d\n", ans);
-    return 0;
-}

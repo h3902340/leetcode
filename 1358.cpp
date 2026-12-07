@@ -24,13 +24,3 @@ public:
         return num;
     }
 };
-
-string s = "abcabc";
-
-int main()
-{
-    Solution sol;
-    int ans = sol.numberOfSubstrings(s);
-    printf("ans = %d\n", ans); // 10
-    return 0;
-}

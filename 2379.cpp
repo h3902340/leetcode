@@ -25,14 +25,3 @@ public:
         return min;
     }
 };
-
-string blocks = "WBBWWBBWBW";
-int k = 7;
-
-int main()
-{
-    Solution sol;
-    int ans = sol.minimumRecolors(blocks, k);
-    printf("ans = %d\n", ans); // 3
-    return 0;
-}

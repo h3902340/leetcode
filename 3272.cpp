@@ -1,4 +1,4 @@
-#include <_printf.h>
+#include <cstdio>
 #include <unordered_set>
 using namespace std;
 
@@ -108,14 +108,3 @@ private:
         return fastPowInternal(a * a, b >> 1, v);
     }
 };
-
-int n = 5;
-int k = 6;
-
-int main()
-{
-    Solution sol;
-    long long ans = sol.countGoodIntegers(n, k);
-    printf("ans = %lld\n", ans); // 27
-    return 0;
-}

@@ -1,18 +1,5 @@
 #include <utility>
-#include <_printf.h>
-#include <stack>
-#include <queue>
 using namespace std;
-
-struct TreeNode
-{
-    int val;
-    TreeNode *left;
-    TreeNode *right;
-    TreeNode() : val(0), left(nullptr), right(nullptr) {}
-    TreeNode(int x) : val(x), left(nullptr), right(nullptr) {}
-    TreeNode(int x, TreeNode *left, TreeNode *right) : val(x), left(left), right(right) {}
-};
 
 class Solution
 {
@@ -46,79 +33,3 @@ private:
         }
     }
 };
-
-const int arrLen = 9;
-int nodes[arrLen]{1, 2, -1, 3, 4, -1, 6, -1, 5};
-
-int main()
-{
-    TreeNode *treeNodes[arrLen];
-    int curr = 1;
-    int next = 1;
-    treeNodes[0] = new TreeNode(nodes[0]);
-    for (int i = 0; i < arrLen; i++)
-    {
-        if (i == curr)
-        {
-            curr = next;
-        }
-        TreeNode *node = treeNodes[i];
-        if (!node)
-        {
-            continue;
-        }
-        if (next >= arrLen || nodes[next] == -1)
-        {
-            node->left = nullptr;
-        }
-        else
-        {
-            node->left = new TreeNode(nodes[next]);
-        }
-        if (next < arrLen)
-        {
-            treeNodes[next] = node->left;
-        }
-        next++;
-        if (next >= arrLen || nodes[next] == -1)
-        {
-            node->right = nullptr;
-        }
-        else
-        {
-            node->right = new TreeNode(nodes[next]);
-        }
-        if (next < arrLen)
-        {
-            treeNodes[next] = node->right;
-        }
-        next++;
-    }
-    Solution sol;
-    TreeNode *lca = sol.lcaDeepestLeaves(treeNodes[0]);
-    printf("lca = [%d", lca->val);
-    queue<TreeNode *> queue;
-    queue.push(lca->left);
-    queue.push(lca->right);
-    int i = (lca->left != nullptr) + (lca->right != nullptr);
-    while (!queue.empty() && i > 0)
-    {
-        TreeNode *f = queue.front();
-        queue.pop();
-        if (f)
-        {
-            i--;
-            printf(",%d", f->val);
-            queue.push(f->left);
-            queue.push(f->right);
-            i += (f->left != nullptr);
-            i += (f->right != nullptr);
-        }
-        else
-        {
-            printf(",null");
-        }
-    }
-    printf("]\n");
-    return 0;
-}

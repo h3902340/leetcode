@@ -42,15 +42,3 @@ public:
         }
     }
 };
-
-vector<int> differences = {3, -4, 5, 1, -2}; // 4
-int lower = -4;
-int upper = 5;
-
-int main()
-{
-    Solution sol;
-    int ans = sol.numberOfArrays(differences, lower, upper);
-    printf("ans = %d\n", ans);
-    return 0;
-}

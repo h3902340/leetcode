@@ -25,19 +25,3 @@ public:
         return ans;
     }
 };
-
-vector<int> nums = {18, -13, -19, -11, 5, -17, 0, -18, -12, -6, -20, -8, -20, -4, 8};
-int pivot = -20;
-
-int main()
-{
-    Solution sol;
-    vector<int> ans = sol.pivotArray(nums, pivot);
-    printf("ans = [");
-    for (int i = 0; i < ans.size() - 1; i++)
-    {
-        printf("%d,", ans[i]);
-    }
-    printf("%d]\n", ans[ans.size() - 1]); // [-20,-20,18,-13,-19,-11,5,-17,0,-18,-12,-6,-8,-4,8] expected
-    return 0;
-}

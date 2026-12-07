@@ -16,15 +16,3 @@ class Solution {
 };
 
 // [0,1,2,4,5,3]
-vector<int> nums = {0, 2, 1, 5, 3, 4};
-
-int main() {
-    Solution sol;
-    vector<int> ans = sol.buildArray(nums);
-    printf("ans = [%d", ans[0]);
-    for (int i = 1; i < ans.size(); i++) {
-        printf(",%d", ans[i]);
-    }
-    printf("]\n");
-    return 0;
-}

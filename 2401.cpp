@@ -28,13 +28,3 @@ public:
         return max;
     }
 };
-
-vector<int> nums = {1, 3, 8, 48, 10};
-
-int main()
-{
-    Solution sol;
-    int ans = sol.longestNiceSubarray(nums);
-    printf("ans = %d\n", ans); // 3
-    return 0;
-}

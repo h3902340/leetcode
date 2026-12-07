@@ -48,14 +48,3 @@ public:
         return max;
     }
 };
-
-vector<int> candies = {5, 8, 6};
-int k = 3;
-
-int main()
-{
-    Solution sol;
-    int ans = sol.maximumCandies(candies, k);
-    printf("ans = %d\n", ans); // 5
-    return 0;
-}

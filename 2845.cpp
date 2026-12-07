@@ -53,18 +53,3 @@ static const char _ = []() {
 /* vector<int> nums = {3, 2, 4}; // 3
 int modulo = 2;
 int k = 1; */
-
-vector<int> nums = {3, 1, 9, 6};  // 2
-int modulo = 3;
-int k = 0;
-
-/* vector<int> nums = {7, 2}; // 1
-int modulo = 7;
-int k = 0; */
-
-int main() {
-    Solution sol;
-    long long ans = sol.countInterestingSubarrays(nums, modulo, k);
-    printf("ans = %lld\n", ans);
-    return 0;
-}

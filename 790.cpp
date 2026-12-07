@@ -1,4 +1,4 @@
-#include <_printf.h>
+#include <cstdio>
 
 const int MOD = 1000000007;
 const int NMAX = 1001;
@@ -25,11 +25,3 @@ class Solution {
 };
 
 // 5
-int n = 3;
-
-int main() {
-    Solution sol;
-    int ans = sol.numTilings(n);
-    printf("ans = %d\n", ans);
-    return 0;
-}

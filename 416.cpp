@@ -26,13 +26,3 @@ public:
         return false;
     }
 };
-
-vector<int> nums = {1, 5, 11, 5};
-
-int main()
-{
-    Solution sol;
-    bool ans = sol.canPartition(nums);
-    printf("ans = %s\n", ans ? "true" : "false"); // true
-    return 0;
-}

@@ -38,13 +38,3 @@ public:
         return table[0];
     }
 };
-
-vector<vector<int>> questions = {{3, 2}, {4, 3}, {4, 4}, {2, 5}};
-
-int main()
-{
-    Solution sol;
-    long long ans = sol.mostPoints(questions);
-    printf("ans = %lld\n", ans);
-    return 0;
-}

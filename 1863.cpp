@@ -29,13 +29,3 @@ private:
         return temp * temp;
     }
 };
-
-vector<int> nums = {5, 1, 6};
-// 101, 001, 110      4,4,4 ---> 4 + 4 * 2 + 4 * 4 = 28
-int main()
-{
-    Solution sol;
-    int ans = sol.subsetXORSum(nums);
-    printf("ans = %d\n", ans); // 480;
-    return 0;
-}

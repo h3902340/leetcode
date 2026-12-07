@@ -1,9 +1,5 @@
-#include "Jutil.h"
 using namespace std;
 
-#define KNRM "\x1B[0m"
-#define KRED "\x1B[31m"
-#define KGRN "\x1B[32m"
 
 #define ll long long
 const int MOD = 1e9 + 7;
@@ -55,53 +51,3 @@ class Fancy {
         return add(mul(a, seq[idx]), b);
     }
 };
-
-int main() {
-    string problemName = "1622";
-    auto begin = jtimer();
-    Fancy sol;
-    bool allPass = true;
-    int caseCount = 0;
-    int passCount = 0;
-    vector<string> cmd = {"Fancy",   "append",   "addAll",   "append",
-                          "multAll", "getIndex", "addAll",   "append",
-                          "multAll", "getIndex", "getIndex", "getIndex"};
-    vector<vector<int>> param = {{},  {2},  {3}, {7}, {2}, {0},
-                                 {3}, {10}, {2}, {0}, {1}, {2}};
-    vector<string> res(cmd.size());
-    vector<string> ans = {"null", "null", "null", "null", "null", "10",
-                          "null", "null", "null", "26",   "34",   "20"};
-    for (int i = 0; i < cmd.size(); i++) {
-        string a = "null";
-        if (cmd[i] == "append") {
-            sol.append(param[i][0]);
-        } else if (cmd[i] == "addAll") {
-            sol.addAll(param[i][0]);
-        } else if (cmd[i] == "multAll") {
-            sol.multAll(param[i][0]);
-        } else if (cmd[i] == "getIndex") {
-            a = to_string(sol.getIndex(param[i][0]));
-        }
-        res[i] = a;
-    }
-    printf("Case %d", ++caseCount);
-    if (res == ans) {
-        passCount++;
-        printf(" %s(PASS)", KGRN);
-    } else {
-        printf(" %s(WRONG)", KRED);
-        allPass = false;
-    }
-    printf("\n%s", KNRM);
-    jprint(res, "res");
-    jprint(ans, "ans");
-    printf("\n");
-    if (allPass) {
-        printf("%sALL CORRECT [%d/%d]\n%s", KGRN, passCount, caseCount, KNRM);
-    } else {
-        printf("%sWRONG ANSWER [%d/%d]\n%s", KRED, passCount, caseCount, KNRM);
-    }
-    auto end = jtimer();
-    jprint_time(begin, end);
-    return 0;
-}

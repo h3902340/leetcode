@@ -16,13 +16,3 @@ public:
         return ((n - numOdd + 1) * numOdd) % 1000000007;
     }
 };
-
-vector<int> arr = {1, 3, 5};
-
-int main()
-{
-    Solution sol;
-    int ans = sol.numOfSubarrays(arr);
-    printf("ans = %d\n", ans);
-    return 0;
-}

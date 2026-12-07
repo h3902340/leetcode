@@ -29,13 +29,3 @@ private:
         return o;
     }
 };
-
-int n = 4;
-
-int main()
-{
-    Solution sol;
-    string ans = sol.countAndSay(n);
-    printf("ans = %s\n", ans.c_str());
-    return 0;
-}

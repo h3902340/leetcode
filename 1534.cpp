@@ -57,16 +57,3 @@ public:
         return ans;
     }
 };
-
-vector<int> arr = {3, 0, 1, 1, 9, 7};
-int a = 7;
-int b = 2;
-int c = 3;
-
-int main()
-{
-    Solution sol;
-    int ans = sol.countGoodTriplets(arr, a, b, c);
-    printf("ans = %d\n", ans); // 4
-    return 0;
-}

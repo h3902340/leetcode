@@ -99,20 +99,3 @@ public:
         return maxProfit;
     }
 };
-
-vector<vector<int>> edges = {{0, 1}, {1, 2}, {2, 3}};
-int bob = 3;
-vector<int> amount = {-5644, -6018, 1188, -8502};
-
-int main()
-{
-    chrono::steady_clock::time_point begin = chrono::steady_clock::now();
-    Solution sol;
-    int ans = sol.mostProfitablePath(edges, bob, amount);
-    printf("max profit: %d\n", ans);
-    chrono::steady_clock::time_point end = chrono::steady_clock::now();
-    cout << "Time difference = "
-         << chrono::duration_cast<chrono::milliseconds>(end - begin).count()
-         << "[ms]\n";
-    return 0;
-}

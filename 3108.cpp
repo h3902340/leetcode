@@ -86,20 +86,3 @@ public:
         return ans;
     }
 };
-
-int n = 5;
-vector<vector<int>> edges = {{0, 1, 7}, {1, 3, 7}, {1, 2, 1}};
-vector<vector<int>> query = {{0, 3}, {3, 4}};
-
-int main()
-{
-    Solution sol;
-    vector<int> ans = sol.minimumCost(n, edges, query);
-    printf("ans = [");
-    for (int i = 0; i < ans.size() - 1; i++)
-    {
-        printf("%d, ", ans[i]);
-    }
-    printf("%d]\n", ans[ans.size() - 1]); // [1, -1]
-    return 0;
-}

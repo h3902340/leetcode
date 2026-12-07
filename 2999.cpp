@@ -129,16 +129,3 @@ private:
         return fastPowInternal(a * a, b >> 1, v);
     }
 };
-
-long long start = 123546;
-long long finish = 32486458654;
-int limit = 4;
-string s = "1";
-
-int main()
-{
-    Solution sol;
-    long long ans = sol.numberOfPowerfulInt(start, finish, limit, s);
-    printf("ans = %lld\n", ans); // 7030275
-    return 0;
-}

@@ -22,13 +22,3 @@ public:
         return ans;
     }
 };
-
-vector<int> nums = {12, 345, 2, 6, 7896}; // 2
-
-int main()
-{
-    Solution sol;
-    int ans = sol.findNumbers(nums);
-    printf("ans = %d\n", ans);
-    return 0;
-}

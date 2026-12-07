@@ -68,15 +68,3 @@ int maxK = 5; */
 int minK = 1;
 int maxK = 1;
  */
-
-vector<int> nums = {8121, 8121, 955792, 925378, 383928, 673920, 457030, 925378, 925378, 925378, 92893, 456370, 925378}; // 0
-int minK = 8121;
-int maxK = 925378;
-
-int main()
-{
-    Solution sol;
-    long long ans = sol.countSubarrays(nums, minK, maxK);
-    printf("ans = %lld\n", ans);
-    return 0;
-}

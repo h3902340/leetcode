@@ -69,14 +69,3 @@ public:
         return ans;
     }
 };
-
-int days = 10;
-vector<vector<int>> meetings = {{5, 7}, {1, 3}, {9, 10}};
-
-int main()
-{
-    Solution sol;
-    int ans = sol.countDays(days, meetings);
-    printf("ans = %d\n", ans); // 2
-    return 0;
-}

@@ -28,12 +28,3 @@ public:
 };
 
 // 3
-vector<vector<int>> dominoes = {{1, 2}, {1, 2}, {1, 1}, {1, 2}, {2, 2}};
-
-int main()
-{
-    Solution sol;
-    int ans = sol.numEquivDominoPairs(dominoes);
-    printf("ans = %d\n", ans);
-    return 0;
-}

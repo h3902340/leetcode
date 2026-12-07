@@ -1,17 +1,8 @@
-#include <string>
+#include <cctype>
 #include <stack>
-#include <queue>
+#include <string>
 using namespace std;
 
-struct TreeNode
-{
-    int val;
-    TreeNode *left;
-    TreeNode *right;
-    TreeNode() : val(0), left(nullptr), right(nullptr) {}
-    TreeNode(int x) : val(x), left(nullptr), right(nullptr) {}
-    TreeNode(int x, TreeNode *left, TreeNode *right) : val(x), left(left), right(right) {}
-};
 class Solution
 {
 public:
@@ -61,49 +52,3 @@ public:
         return waitingStack.top();
     }
 };
-
-string traversal = "1-401--349---90--88";
-
-int main()
-{
-    Solution sol;
-    TreeNode *root = sol.recoverFromPreorder(traversal);
-    vector<int> nodes;
-    queue<TreeNode *> queue;
-    queue.push(root);
-    while (!queue.empty())
-    {
-        TreeNode *node = queue.front();
-        queue.pop();
-        if (node)
-        {
-            nodes.push_back(node->val);
-            queue.push(node->left);
-            queue.push(node->right);
-        }
-        else
-        {
-            nodes.push_back(-1);
-        }
-    }
-    int lastNodeVal = nodes[nodes.size() - 1];
-    while (lastNodeVal == -1)
-    {
-        nodes.pop_back();
-        lastNodeVal = nodes[nodes.size() - 1];
-    }
-    printf("[");
-    for (int i = 0; i < nodes.size() - 1; i++)
-    {
-        if (nodes[i] == -1)
-        {
-            printf("null,");
-            continue;
-        }
-        printf("%d,", nodes[i]);
-    }
-    printf("%d", nodes[nodes.size() - 1]);
-    printf("]\n");
-
-    return 0;
-}

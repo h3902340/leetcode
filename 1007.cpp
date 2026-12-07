@@ -57,14 +57,3 @@ private:
         return a < b ? a : b;
     }
 };
-
-vector<int> tops = {2, 1, 2, 4, 2, 2}; // 2
-vector<int> bottoms = {5, 2, 6, 2, 3, 2};
-
-int main()
-{
-    Solution sol;
-    int ans = sol.minDominoRotations(tops, bottoms);
-    printf("ans = %d\n", ans);
-    return 0;
-}

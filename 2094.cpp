@@ -30,15 +30,3 @@ class Solution {
 };
 
 // [222,228,282,288,822,828,882]
-vector<int> digits = {2, 2, 8, 8, 2};
-
-int main() {
-    Solution sol;
-    vector<int> ans = sol.findEvenNumbers(digits);
-    printf("ans = [%d", ans[0]);
-    for (int i = 1; i < ans.size(); i++) {
-        printf(",%d", ans[i]);
-    }
-    printf("]\n");
-    return 0;
-}

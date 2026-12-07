@@ -1,9 +1,5 @@
-#include "Jutil.h"
 using namespace std;
 
-#define KNRM "\x1B[0m"
-#define KRED "\x1B[31m"
-#define KGRN "\x1B[32m"
 
 class Robot {
    public:
@@ -99,64 +95,3 @@ class Robot {
         }
     }
 };
-
-int main() {
-    string problemName = "2069";
-    auto begin = jtimer();
-    //[]
-    //[[6,3],[2],[2],[],[],[2],[1],[4],[],[]]
-    Robot sol(6, 3);
-    bool allPass = true;
-    int caseCount = 0;
-    int passCount = 0;
-    vector<string> cmd = {"Robot", "step", "step", "getPos", "getDir",
-                          "step",  "step", "step", "getPos", "getDir"};
-    vector<vector<int>> param = {{6, 3}, {2}, {2}, {}, {},
-                                 {2},    {1}, {4}, {}, {}};
-    vector<vector<int>> ans = {{}, {}, {}, {4, 0}, {1},
-                               {}, {}, {}, {1, 2}, {3}};
-    vector<vector<int>> res;
-    for (int i = 0; i < cmd.size(); i++) {
-        if (cmd[i] == "step") {
-            sol.step(param[i][0]);
-            res.push_back({});
-        } else if (cmd[i] == "getPos") {
-            res.push_back(sol.getPos());
-        } else if (cmd[i] == "getDir") {
-            string dir = sol.getDir();
-            vector<int> a(1);
-            if (dir == "North") {
-                a[0] = 0;
-            } else if (dir == "East") {
-                a[0] = 1;
-            } else if (dir == "South") {
-                a[0] = 2;
-            } else if (dir == "West") {
-                a[0] = 3;
-            }
-            res.push_back(a);
-        } else {
-            res.push_back({});
-        }
-    }
-    printf("Case %d", ++caseCount);
-    if (res == ans) {
-        passCount++;
-        printf(" %s(PASS)", KGRN);
-    } else {
-        printf(" %s(WRONG)", KRED);
-        allPass = false;
-    }
-    printf("\n%s", KNRM);
-    jprint(res, "res");
-    jprint(ans, "ans");
-    printf("\n");
-    if (allPass) {
-        printf("%sALL CORRECT [%d/%d]\n%s", KGRN, passCount, caseCount, KNRM);
-    } else {
-        printf("%sWRONG ANSWER [%d/%d]\n%s", KRED, passCount, caseCount, KNRM);
-    }
-    auto end = jtimer();
-    jprint_time(begin, end);
-    return 0;
-}

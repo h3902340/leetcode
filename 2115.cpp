@@ -51,20 +51,3 @@ public:
         return ans;
     }
 };
-
-vector<string> recipes = {"bread", "sandwich", "burger"};
-vector<vector<string>> ingredients = {{"yeast", "flour"}, {"bread", "meat"}, {"sandwich", "meat", "bread"}};
-vector<string> supplies = {"yeast", "flour", "meat"};
-
-int main()
-{
-    Solution sol;
-    vector<string> ans = sol.findAllRecipes(recipes, ingredients, supplies);
-    printf("ans = [%s", ans[0].c_str());
-    for (int i = 1; i < ans.size(); i++)
-    {
-        printf(", %s", ans[i].c_str());
-    }
-    printf("]\n");
-    return 0;
-}

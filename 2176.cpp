@@ -22,13 +22,3 @@ public:
         return count;
     }
 };
-
-vector<int> nums = {3, 1, 2, 2, 2, 1, 3};
-int k = 2;
-
-int main()
-{
-    Solution sol;
-    sol.countPairs(nums, k);
-    return 0;
-}

@@ -50,13 +50,3 @@ public:
         return max;
     }
 };
-
-vector<int> nums = {6, 11, 12, 12, 7, 9, 2, 11, 12, 4, 19, 14, 16, 8, 16};
-
-int main()
-{
-    Solution sol;
-    long long ans = sol.maximumTripletValue(nums);
-    printf("ans = %lld\n", ans); // 190
-    return 0;
-}

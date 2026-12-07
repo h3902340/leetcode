@@ -39,13 +39,3 @@ public:
         }
     }
 };
-
-vector<int> nums = {3, 1, 3, 4, 2};
-
-int main()
-{
-    Solution sol;
-    int ans = sol.findDuplicate(nums);
-    printf("ans = %d", ans);
-    return 0;
-}

@@ -93,11 +93,3 @@ public:
         return {min_i, min_j};
     }
 };
-
-int main()
-{
-    Solution sol;
-    vector<int> ans = sol.closestPrimes(19, 31);
-    printf("ans = [%d,%d]\n", ans[0], ans[1]); // [29,31]
-    return 0;
-}

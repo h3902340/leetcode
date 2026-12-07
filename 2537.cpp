@@ -23,14 +23,3 @@ public:
         return ans;
     }
 };
-
-vector<int> nums = {2, 1, 3, 1, 2, 2, 3, 3, 2, 2, 1, 1, 1, 3, 1};
-int k = 11;
-
-int main()
-{
-    Solution sol;
-    long long ans = sol.countGood(nums, k);
-    printf("ans = %lld\n", ans); // 21
-    return 0;
-}
