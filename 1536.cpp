@@ -1,7 +1,7 @@
 using namespace std;
 
 
-const int N = 100;
+const int N = 200;
 vector<int> mp[N];
 class FenwickTree {
     int tree[N + 1];
