@@ -7,24 +7,24 @@ class Solution {
     bool canMakeSubsequence(string s, string t) {
         int n = s.size();
         int m = t.size();
-        vector<int> dp(n, m);
-        int i = 0;
-        for (int j = 0; j < m; j++) {
-            if (s[i] == t[j]) {
-                dp[i] = j;
-                i++;
-                if (i == n) return true;
-            }
+        if (n > m) {
+            return false;
         }
-        i = n - 1;
-        for (int j = m - 1; j >= 0; j--) {
-            if (s[i] == t[j]) {
-                i--;
-            } else {
-                if (i == 0) return true;
-                if (dp[i - 1] < j) {
-                    return true;
-                }
+        int a = 0;
+        int b = 0;
+        for (int j = 0; j < m; j++) {
+            bool flag = false;
+            if (s[a] == t[j]) {
+                a++;
+                flag = true;
+            }
+            if (s[b] == t[j]) {
+                b++;
+            } else if (!flag) {
+                b = max(b, a + 1);
+            }
+            if (b == n) {
+                return true;
             }
         }
         return false;
