@@ -19,7 +19,6 @@ class Solution {
         i = n - 1;
         for (int j = m - 1; j >= 0; j--) {
             if (s[i] == t[j]) {
-                dp[i] = j;
                 i--;
             } else {
                 if (i == 0) return true;
