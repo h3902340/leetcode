@@ -53,12 +53,3 @@ class Solution {
 };
 
 // 2
-string s = "abcyy";
-int t = 2;
-
-int main() {
-    Solution sol;
-    int ans = sol.lengthAfterTransformations(s, t);
-    printf("ans = %d\n", ans);
-    return 0;
-}

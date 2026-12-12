@@ -1,4 +1,3 @@
-#include "Jutil.h"
 using namespace std;
 
 class Solution
@@ -84,14 +83,3 @@ private:
         }
     }
 };
-
-int n = 5;
-vector<vector<int>> rectangles = {{0, 0, 1, 5}, {1, 0, 3, 3}, {3, 0, 5, 3}, {1, 3, 2, 5}, {2, 3, 5, 5}};
-
-int main()
-{
-    Solution sol;
-    bool ans = sol.checkValidCuts(n, rectangles);
-    printf("ans = %s\n", ans ? "true" : "false"); // false
-    return 0;
-}

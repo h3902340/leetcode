@@ -12,13 +12,3 @@ class Solution {
         return sum % k;
     }
 };
-
-vector<int> nums = {3, 9, 7};
-int k = 5;
-
-int main() {
-    Solution sol;
-    int ans = sol.minOperations(nums, k);
-    printf("ans = %d\n", ans);  // 4
-    return 0;
-}

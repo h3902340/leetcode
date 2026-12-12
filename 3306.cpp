@@ -58,14 +58,3 @@ public:
         return num;
     }
 };
-
-string word = "buiaceobubuufaaofoaooeief";
-int k = 2;
-
-int main()
-{
-    Solution sol;
-    int ans = sol.countOfSubstrings(word, k);
-    printf("ans = %d\n", ans); // 8
-    return 0;
-}

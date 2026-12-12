@@ -24,12 +24,3 @@ class Solution {
 };
 
 // 0
-string s = "aabb";
-int k = 2;
-
-int main() {
-    Solution sol;
-    int ans = sol.minDeletion(s, k);
-    printf("ans = %d\n", ans);
-    return 0;
-}

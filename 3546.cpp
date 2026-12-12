@@ -47,11 +47,3 @@ class Solution {
 };
 
 // true
-vector<vector<int>> grid = {{1, 4}, {2, 3}};
-
-int main() {
-    Solution sol;
-    bool ans = sol.canPartitionGrid(grid);
-    printf("ans = %s\n", ans ? "true" : "false");
-    return 0;
-}

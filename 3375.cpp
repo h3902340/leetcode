@@ -51,14 +51,3 @@ public:
         return ans;
     }
 };
-
-vector<int> nums = {56, 42, 63};
-int k = 18;
-
-int main()
-{
-    Solution sol;
-    int ans = sol.minOperations(nums, k);
-    printf("ans = %d\n", ans);
-    return 0;
-}

@@ -117,13 +117,3 @@ class Solution {
 
 // string s = "daggad"; // "daggad"
 // int k = 3;
-
-string s = "oinvvnio";  // "niovvoin"
-int k = 7;
-
-int main() {
-    Solution sol;
-    string ans = sol.smallestPalindrome(s, k);
-    printf("ans = %s\n", ans.c_str());
-    return 0;
-}

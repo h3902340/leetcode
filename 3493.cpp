@@ -50,14 +50,3 @@ class Solution {
         return ans;
     }
 };
-
-vector<vector<int>> properties = {{1, 2}, {1, 1}, {3, 4},
-                                  {4, 5}, {5, 6}, {7, 7}};
-int k = 1;
-
-int main() {
-    Solution sol;
-    int ans = sol.numberOfComponents(properties, k);
-    printf("ans = %d\n", ans);  // 3
-    return 0;
-}

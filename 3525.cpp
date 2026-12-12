@@ -82,19 +82,3 @@ class Solution {
         return p;
     }
 };
-
-vector<int> nums = {1, 2, 3, 4, 5};
-int k = 3;
-vector<vector<int>> queries = {
-    {2, 2, 0, 2}, {3, 3, 3, 0}, {0, 1, 0, 1}};  // [2,2,2]
-
-int main() {
-    Solution sol;
-    vector<int> ans = sol.resultArray(nums, k, queries);
-    printf("ans = [%d", ans[0]);
-    for (int i = 1; i < ans.size(); i++) {
-        printf(",%d", ans[i]);
-    }
-    printf("]\n");
-    return 0;
-}

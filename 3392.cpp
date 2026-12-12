@@ -18,13 +18,3 @@ public:
         return ans;
     }
 };
-
-vector<int> nums = {1, 2, 1, 4, 1}; // 1
-
-int main()
-{
-    Solution sol;
-    int ans = sol.countSubarrays(nums);
-    printf("ans = %d\n", ans);
-    return 0;
-}

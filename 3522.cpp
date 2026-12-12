@@ -28,13 +28,3 @@ class Solution {
         return score;
     }
 };
-
-vector<string> instructions = {"jump", "add", "add", "jump", "add", "jump"};
-vector<int> values = {2, 1, 3, 1, -2, -3};
-
-int main() {
-    Solution sol;
-    long long ans = sol.calculateScore(instructions, values);
-    printf("score = %lld\n", ans);
-    return 0;
-}

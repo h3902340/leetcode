@@ -1,9 +1,5 @@
-#include "Jutil.h"
 using namespace std;
 
-#define KNRM "\x1B[0m"
-#define KRED "\x1B[31m"
-#define KGRN "\x1B[32m"
 
 struct Task {
     int userId;
@@ -114,58 +110,3 @@ class TaskManager {
         return USER_NIL;
     }
 };
-
-int main() {
-    string problemName = "3408";
-    auto begin = jtimer();
-    vector<string> cmd = {"TaskManager", "add", "edit",   "execTop",
-                          "rmv",         "add", "execTop"};
-    vector<vector<int>> tasks = {{1, 101, 10}, {2, 102, 20}, {3, 103, 15}};
-    vector<vector<int>> add = {{}, {2, 102, 20}, {}, {}, {}, {5, 105, 15}, {}};
-    vector<vector<int>> edit = {{}, {}, {102, 8}, {}, {}, {}, {}};
-    vector<int> rmv = {0, 0, 0, 0, 101, 0, 0};
-    vector<int> ans = {0, 0, 0, 3, 0, 0, 5};
-    TaskManager sol(tasks);
-    ifstream file_in("testcases/" + problemName + "_in.txt");
-    ifstream file_out("testcases/" + problemName + "_out.txt");
-    bool allPass = true;
-    int caseCount = 0;
-    int passCount = 0;
-    printf("Case %d\n", ++caseCount);
-    for (int i = 0; i < cmd.size(); i++) {
-        string& c = cmd[i];
-        if (c == "TaskManager") {
-            continue;
-        }
-        if (c == "add") {
-            sol.add(add[i][0], add[i][1], add[i][2]);
-            continue;
-        }
-        if (c == "edit") {
-            sol.edit(edit[i][0], edit[i][1]);
-            continue;
-        }
-        if (c == "rmv") {
-            sol.rmv(rmv[i]);
-            continue;
-        }
-        if (c == "execTop") {
-            int res = sol.execTop();
-            if (res != ans[i]) {
-                printf("wrong i:%d\n", i);
-                printf("res:%d,ans[i]:%d\n", res, ans[i]);
-                allPass = false;
-                break;
-            }
-        }
-    }
-    if (allPass) {
-        passCount++;
-        printf("%sALL CORRECT [%d/%d]\n%s", KGRN, passCount, caseCount, KNRM);
-    } else {
-        printf("%sWRONG ANSWER [%d/%d]\n%s", KRED, passCount, caseCount, KNRM);
-    }
-    auto end = jtimer();
-    jprint_time(begin, end);
-    return 0;
-}

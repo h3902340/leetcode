@@ -1,9 +1,5 @@
-#include "Jutil.h"
 using namespace std;
 
-#define KNRM "\x1B[0m"
-#define KRED "\x1B[31m"
-#define KGRN "\x1B[32m"
 
 struct Queue {
     int f;
@@ -93,66 +89,3 @@ class Router {
         return distance(l, r);
     }
 };
-
-int main() {
-    string problemName = "3508";
-    auto begin = jtimer();
-    vector<string> cmd = {"Router",        "addPacket", "addPacket",
-                          "addPacket",     "addPacket", "addPacket",
-                          "forwardPacket", "addPacket", "getCount"};
-    int memoryLimit = 3;
-    vector<vector<int>> add = {{},         {1, 4, 90},  {2, 5, 90},
-                               {1, 4, 90}, {3, 5, 95},  {4, 5, 105},
-                               {},         {5, 2, 110}, {}};
-    vector<vector<int>> getCnt = {{}, {}, {}, {},           {},
-                                  {}, {}, {}, {5, 100, 110}};
-    vector<bool> addAns = {false, true,  true, false, true,
-                           true,  false, true, false};
-    vector<vector<int>> forwardAns = {{}, {},         {}, {}, {},
-                                      {}, {2, 5, 90}, {}, {}};
-    vector<int> getCntAns = {0, 0, 0, 0, 0, 0, 0, 0, 1};
-    Router sol(memoryLimit);
-    ifstream file_in("testcases/" + problemName + "_in.txt");
-    ifstream file_out("testcases/" + problemName + "_out.txt");
-    bool allPass = true;
-    int caseCount = 1;
-    int passCount = 0;
-    for (int i = 0; i < cmd.size(); i++) {
-        string& e = cmd[i];
-        if (e == "Router") {
-            continue;
-        }
-        if (e == "addPacket") {
-            if (addAns[i] != sol.addPacket(add[i][0], add[i][1], add[i][2])) {
-                allPass = false;
-                printf("add wrong! i:%d\n", i);
-                break;
-            }
-            continue;
-        }
-        if (e == "forwardPacket") {
-            if (forwardAns[i] != sol.forwardPacket()) {
-                allPass = false;
-                printf("forward wrong! i:%d\n", i);
-                break;
-            }
-            continue;
-        }
-        if (e == "getCount") {
-            if (getCntAns[i] !=
-                sol.getCount(getCnt[i][0], getCnt[i][1], getCnt[i][2])) {
-                allPass = false;
-                printf("getCnt wrong! i:%d\n", i);
-                break;
-            }
-        }
-    }
-    if (allPass) {
-        printf("%sALL CORRECT [%d/%d]\n%s", KGRN, passCount, caseCount, KNRM);
-    } else {
-        printf("%sWRONG ANSWER [%d/%d]\n%s", KRED, passCount, caseCount, KNRM);
-    }
-    auto end = jtimer();
-    jprint_time(begin, end);
-    return 0;
-}

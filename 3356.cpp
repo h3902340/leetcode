@@ -46,14 +46,3 @@ public:
         return k;
     }
 };
-
-vector<int> nums = {6, 7};
-vector<vector<int>> queries = {{1, 1, 2}, {1, 1, 5}, {1, 1, 1}, {0, 1, 4}, {0, 1, 3}, {0, 1, 2}, {1, 1, 1}, {1, 1, 2}, {0, 1, 1}, {0, 1, 3}, {1, 1, 5}, {1, 1, 5}, {0, 1, 3}, {1, 1, 5}, {1, 1, 5}};
-
-int main()
-{
-    Solution sol;
-    int k = sol.minZeroArray(nums, queries);
-    printf("k = %d\n", k);
-    return 0;
-}

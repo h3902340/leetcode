@@ -22,17 +22,3 @@ class Solution {
         return ans[n - 1];
     };
 };
-
-vector<int> nums = {1, 2, 3, 4, 5};
-int k = 3;
-
-int main() {
-    Solution sol;
-    vector<long long> ans = sol.resultArray(nums, k);
-    printf("ans = [%lld", ans[0]);
-    for (int i = 1; i < ans.size(); i++) {
-        printf(",%lld", ans[i]);
-    }
-    printf("]\n");  // [9,2,4]
-    return 0;
-}

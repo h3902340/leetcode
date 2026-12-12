@@ -15,12 +15,3 @@ class Solution {
         return 1 << (32 - __builtin_clz(n));
     }
 };
-
-vector<int> nums = {3, 1, 2};
-
-int main() {
-    Solution sol;
-    int ans = sol.uniqueXorTriplets(nums);
-    printf("ans = %d\n", ans);  // 4
-    return 0;
-}

@@ -43,11 +43,3 @@ class Solution {
 };
 
 // 3
-vector<vector<int>> moveTime = {{0, 1}, {1, 2}};
-
-int main() {
-    Solution sol;
-    int ans = sol.minTimeToReach(moveTime);
-    printf("ans = %d\n", ans);
-    return 0;
-}

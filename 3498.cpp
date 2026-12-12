@@ -14,13 +14,3 @@ public:
         return sum;
     }
 };
-
-string s = "abc";
-
-int main()
-{
-    Solution sol;
-    int ans = sol.reverseDegree(s);
-    printf("ans = %d\n", ans); // 148
-    return 0;
-}

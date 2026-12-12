@@ -39,11 +39,3 @@ class Solution {
 };
 
 // 6
-string s = "successes";
-
-int main() {
-    Solution sol;
-    int ans = sol.maxFreqSum(s);
-    printf("ans = %d\n", ans);
-    return 0;
-}

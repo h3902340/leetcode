@@ -25,12 +25,3 @@ class Solution {
         return ans;
     }
 };
-
-vector<int> nums = {19, 28, 13, 7, 18, 10, 44, 38, 22, 14};
-
-int main() {
-    Solution sol;
-    int ans = sol.maximumPossibleSize(nums);
-    printf("ans = %d\n", ans);  // 3
-    return 0;
-}

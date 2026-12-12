@@ -1,11 +1,8 @@
 #include <vector>
 
-#include "Jutil.h"
+
 using namespace std;
 
-#define KNRM "\x1B[0m"
-#define KRED "\x1B[31m"
-#define KGRN "\x1B[32m"
 
 const int ROW = 1000;
 const int C = 26;
@@ -80,45 +77,3 @@ class Spreadsheet {
         return a + b;
     }
 };
-
-int main() {
-    string problemName = "3484";
-    auto begin = jtimer();
-    bool allPass = true;
-    int caseCount = 0;
-    int passCount = 0;
-    vector<int> res;
-    Spreadsheet sol = Spreadsheet(3);
-    res.push_back(-1);
-    res.push_back(sol.getValue("=5+7"));
-    sol.setCell("A1", 10);
-    res.push_back(-1);
-    res.push_back(sol.getValue("=A1+6"));
-    sol.setCell("B2", 15);
-    res.push_back(-1);
-    res.push_back(sol.getValue("=A1+B2"));
-    sol.resetCell("A1");
-    res.push_back(-1);
-    res.push_back(sol.getValue("=A1+B2"));
-    vector<int> ans = {-1, 12, -1, 16, -1, 25, -1, 15};
-    printf("Case %d", ++caseCount);
-    if (res == ans) {
-        passCount++;
-        printf(" %s(PASS)", KGRN);
-    } else {
-        printf(" %s(WRONG)", KRED);
-        allPass = false;
-    }
-    printf("\n%s", KNRM);
-    jprint(res, "res");
-    jprint(ans, "ans");
-    printf("\n");
-    if (allPass) {
-        printf("%sALL CORRECT [%d/%d]\n%s", KGRN, passCount, caseCount, KNRM);
-    } else {
-        printf("%sWRONG ANSWER [%d/%d]\n%s", KRED, passCount, caseCount, KNRM);
-    }
-    auto end = jtimer();
-    jprint_time(begin, end);
-    return 0;
-}

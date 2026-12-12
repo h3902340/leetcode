@@ -19,12 +19,3 @@ public:
         return 0;
     }
 };
-
-int main()
-{
-    vector<int> nums = {1, 2, 3, 4, 2, 3, 3, 5, 7};
-    Solution sol;
-    int ans = sol.minimumOperations(nums);
-    printf("ans = %d\n", ans); // 2
-    return 0;
-}

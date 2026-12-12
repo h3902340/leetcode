@@ -30,19 +30,3 @@ class Solution {
         return ans;
     }
 };
-
-int n = 4;
-vector<int> nums = {2, 5, 6, 8};
-int maxDiff = 2;
-vector<vector<int>> queries = {{0, 1}, {0, 2}, {1, 3}, {2, 3}};
-
-int main() {
-    Solution sol;
-    vector<bool> ans = sol.pathExistenceQueries(n, nums, maxDiff, queries);
-    printf("ans = [%d", ans[0] == true);
-    for (int i = 1; i < ans.size(); i++) {
-        printf(",%d", ans[i] == true);
-    }
-    printf("]\n");
-    return 0;
-}

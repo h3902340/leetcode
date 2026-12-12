@@ -34,18 +34,3 @@ class Solution {
         return dp[N];
     }
 };
-
-int N = 2;
-
-int main() {
-    Solution sol;
-    vector<vector<int>> ans = sol.specialGrid(N);
-    for (int j = 0; j < ans.size(); j++) {
-        printf("ans = [%d", ans[j][0]);
-        for (int i = 1; i < ans.size(); i++) {
-            printf(",%d", ans[j][i]);
-        }
-        printf("]\n");
-    }
-    return 0;
-}

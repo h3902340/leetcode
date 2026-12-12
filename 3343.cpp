@@ -119,14 +119,3 @@ class Solution {
 /* string num = "4567"; */
 
 // 6
-string num = "87113";
-
-// 746355987
-/* string num = "4974081081851759318027020355910663245333669190960558121217"; */
-
-int main() {
-    Solution sol;
-    int ans = sol.countBalancedPermutations(num);
-    printf("ans = %d\n", ans);
-    return 0;
-}

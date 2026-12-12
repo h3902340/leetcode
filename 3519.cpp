@@ -151,15 +151,3 @@ int b = 2; */
 /* string l = "1"; // 9
 string r = "29";
 int b = 3; */
-
-string l = "148303515506495308555489341658448750"; // 804554770
-string r = "15752306151363429826606076402169906057564908";
-int b = 9;
-
-int main()
-{
-    Solution sol;
-    int ans = sol.countNumbers(l, r, b);
-    printf("ans = %d\n", ans);
-    return 0;
-}

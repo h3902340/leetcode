@@ -40,14 +40,3 @@ class Solution {
 
 // 1
 /* vector<int> nums = {4, 4}; */
-
-int main() {
-    Solution sol;
-    vector<int> nums;
-    for (int i = 0; i < 40000; i++) {
-        nums.push_back(i);
-    }
-    int ans = sol.minOperations(nums);
-    printf("ans = %d\n", ans);
-    return 0;
-}

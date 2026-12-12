@@ -40,12 +40,3 @@ class Solution {
         return oneCount + max;
     }
 };
-
-string s = "11010110";
-
-int main() {
-    Solution sol;
-    int ans = sol.maxActiveSectionsAfterTrade(s);
-    printf("ans = %d\n", ans);  // 7
-    return 0;
-}

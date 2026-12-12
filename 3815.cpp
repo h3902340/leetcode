@@ -1,9 +1,5 @@
-#include "Jutil.h"
 using namespace std;
 
-#define KNRM "\x1B[0m"
-#define KRED "\x1B[31m"
-#define KGRN "\x1B[32m"
 
 struct Data {
     int userId;
@@ -46,51 +42,3 @@ class AuctionSystem {
         return -1;
     }
 };
-
-int main() {
-    string problemName = "3815";
-    auto begin = jtimer();
-    AuctionSystem sol;
-    vector<string> input = {
-        "AuctionSystem",    "addBid",           "addBid",
-        "getHighestBidder", "updateBid",        "getHighestBidder",
-        "removeBid",        "getHighestBidder", "getHighestBidder"};
-    vector<vector<int>> params = {{},  {1, 7, 5}, {2, 7, 6}, {7}, {1, 7, 8},
-                                  {7}, {2, 7},    {7},       {3}};
-    vector<int> ans = {0, 0, 0, 2, 0, 1, 0, 1, -1};
-    vector<int> res = {0, 0, 0, 2, 0, 1, 0, 1, -1};
-    bool allPass = true;
-    int caseCount = 0;
-    int passCount = 0;
-    for (int i = 0; i < input.size(); i++) {
-        if (input[i] == "addBid") {
-            sol.addBid(params[i][0], params[i][1], params[i][2]);
-        } else if (input[i] == "getHighestBidder") {
-            res[i] = sol.getHighestBidder(params[i][0]);
-        } else if (input[i] == "updateBid") {
-            sol.updateBid(params[i][0], params[i][1], params[i][2]);
-        } else if (input[i] == "removeBid") {
-            sol.removeBid(params[i][0], params[i][1]);
-        }
-    }
-    printf("Case %d", ++caseCount);
-    if (res == ans) {
-        passCount++;
-        printf(" %s(PASS)", KGRN);
-    } else {
-        printf(" %s(WRONG)", KRED);
-        allPass = false;
-    }
-    printf("\n%s", KNRM);
-    jprint(res, "res");
-    jprint(ans, "ans");
-    printf("\n");
-    if (allPass) {
-        printf("%sALL CORRECT [%d/%d]\n%s", KGRN, passCount, caseCount, KNRM);
-    } else {
-        printf("%sWRONG ANSWER [%d/%d]\n%s", KRED, passCount, caseCount, KNRM);
-    }
-    auto end = jtimer();
-    jprint_time(begin, end);
-    return 0;
-}

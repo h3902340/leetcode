@@ -21,12 +21,3 @@ class Solution {
         return first * second;
     }
 };
-
-int n = 31;
-
-int main() {
-    Solution sol;
-    int ans = sol.maxProduct(n);
-    printf("ans = %d\n", ans);
-    return 0;
-}
