@@ -148,7 +148,7 @@
     return section;
   }
 
-  function recentCard(profile, openProblem, showError) {
+  function recentCard(profile, openProblem, showError, problemDifficulty) {
     const section = card("Recently accepted");
     const submissions = profile.recentAccepted ?? [];
     if (!submissions.length) {
@@ -162,7 +162,7 @@
         Promise.resolve().then(() => openProblem({ slug: recent.slug, title: recent.title }))
           .catch(error => showError(error, "Could not open this problem."));
       }, "profile-link");
-      entry.append(title);
+      entry.append(title, problemDifficulty(recent));
       const date = displayDate(recent.time);
       if (date) entry.append(element("small", "", date));
       list.append(entry);
@@ -193,7 +193,7 @@
     return header;
   }
 
-  window.renderWorkspaceProfile = function ({ mount, request, openProblem, account = {} }) {
+  window.renderWorkspaceProfile = function ({ mount, request, openProblem, problemDifficulty, account = {}, onResume }) {
     const render = ++activeRender;
     const accountKey = `${account.username ?? ""}\n${account.defaultUsername ?? ""}`;
     if (lastAccount !== accountKey) {
@@ -264,6 +264,7 @@
     mount.replaceChildren(page);
 
     let loading = 0;
+    let requestedUsername = lastUsername;
     function showError(error, fallback) {
       if (render !== activeRender || !page.isConnected) return;
       status.hidden = false;
@@ -277,9 +278,11 @@
       body.replaceChildren(section);
     }
 
-    async function load(name) {
+    async function load(name, resume = false) {
+      requestedUsername = name;
       const sequence = ++loading;
-      status.hidden = false;
+      const keepContent = resume && body.hasChildNodes();
+      status.hidden = keepContent;
       status.dataset.kind = "loading";
       status.textContent = "Loading profile…";
       search.disabled = true;
@@ -293,15 +296,15 @@
           return;
         }
         lastUsername = profile.username;
-        username.value = profile.username;
+        if (!resume || username.value.trim() === name) username.value = profile.username;
         if (personal) personal.hidden = profile.username.toLowerCase() === account.username.toLowerCase();
         const summaries = element("div", "profile-summary-grid");
         summaries.append(solvedCard(profile), contestCard(profile));
         const details = element("div", "profile-detail-grid");
-        details.append(historyCard(profile), recentCard(profile, openProblem, showError));
+        details.append(historyCard(profile), recentCard(profile, openProblem, showError, problemDifficulty));
         body.replaceChildren(identity(profile, account, () => { void load(profile.username); }), summaries, details);
       } catch (error) {
-        if (sequence === loading && render === activeRender && page.isConnected) {
+        if (sequence === loading && render === activeRender && page.isConnected && !keepContent) {
           body.replaceChildren();
           if (personal) personal.hidden = false;
           showError(error, "Could not load the LeetCode profile. Try again.");
@@ -318,6 +321,9 @@
       event.preventDefault();
       const name = username.value.trim();
       if (name) void load(name);
+    });
+    onResume?.(() => {
+      if (requestedUsername) void load(requestedUsername, true);
     });
     if (lastUsername) void load(lastUsername);
     else empty("Sign in to see your profile, or enter a public LeetCode username.");

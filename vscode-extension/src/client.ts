@@ -1,4 +1,5 @@
 import { setTimeout as delay } from "node:timers/promises";
+import { parseRuntimeDiagnostic } from "./runtimeDiagnostic";
 
 const origin = "https://leetcode.com";
 const refFields = "questionFrontendId title titleSlug difficulty status";
@@ -28,6 +29,11 @@ export interface Problem extends ProblemRef {
     exampleInputs: string;
     exampleTestcaseList?: string[];
     metadata: string;
+}
+
+export interface DailyChallenge {
+    date: string;
+    problem: ProblemRef;
 }
 
 export interface Contest {
@@ -95,6 +101,7 @@ export interface Verdict {
     runtime?: string;
     memory?: string;
     detail?: string;
+    runtimeLocation?: ReturnType<typeof parseRuntimeDiagnostic>;
     input?: string;
     output?: string;
     expected?: string;
@@ -102,6 +109,7 @@ export interface Verdict {
     total?: number;
     stdout?: string;
     cases?: VerdictCase[];
+    retryAfterMs?: number;
 }
 
 export interface BrowseOptions {
@@ -139,6 +147,12 @@ interface ContestNode {
 
 type JudgeText = string | string[];
 
+export class PremiumProblemUnavailableError extends Error {
+    constructor() {
+        super("LeetCode did not return the problem statement. You may need a LeetCode Premium session.");
+    }
+}
+
 interface JudgeResult {
     state?: string;
     status_code?: number;
@@ -163,9 +177,21 @@ interface JudgeResult {
 }
 
 class RequestError extends Error {
-    constructor(message: string, readonly indeterminate = false) {
+    constructor(message: string, readonly indeterminate = false, readonly retryAfterMs?: number) {
         super(message);
     }
+}
+
+export function isTransientReadError(error: unknown): boolean {
+    return error instanceof RequestError && error.indeterminate && error.retryAfterMs === undefined;
+}
+
+function retryAfterMs(header: string | null): number {
+    if (header) {
+        const duration = /^\d+$/.test(header) ? Number(header) * 1000 : Date.parse(header) - Date.now();
+        if (Number.isSafeInteger(duration) && duration > 0) return duration;
+    }
+    return 60_000;
 }
 
 function pathSlug(slug: string): string {
@@ -308,14 +334,18 @@ function verdict(result: JudgeResult, id: string, runInput?: string, caseInputs?
             status = "Run completed";
         }
     }
+    const hasText = (value: unknown): value is string => typeof value === "string" && value.length > 0;
+    const [fullRuntime, shortRuntime] = [result.full_runtime_error, result.runtime_error].filter(hasText);
     return {
         state: result.state ?? "SUCCESS",
         status,
         id,
         runtime: result.status_runtime,
         memory: result.status_memory,
-        detail: result.full_compile_error || result.compile_error
-            || result.full_runtime_error || result.runtime_error || undefined,
+        detail: [result.full_compile_error, result.compile_error, fullRuntime].find(hasText),
+        runtimeLocation: /^runtime error$/i.test(status.trim())
+            ? parseRuntimeDiagnostic(fullRuntime ?? "") ?? parseRuntimeDiagnostic(shortRuntime ?? "")
+            : undefined,
         input: result.last_testcase || runInput,
         output: judgeText(result.code_answer ?? result.code_output),
         expected: judgeText(result.expected_code_answer ?? result.expected_output),
@@ -384,10 +414,13 @@ export class LeetCodeClient {
             throw new RequestError(`${context} was denied by LeetCode (${response.status}).${guidance}`);
         }
         if (response.status === 429) {
-            throw new RequestError(`${context} was rate limited by LeetCode. Wait before trying again.`);
+            throw new RequestError(`${context} was rate limited by LeetCode. Wait before trying again.`,
+                false, retryAfterMs(response.headers.get("Retry-After")));
         }
         if (!response.ok) {
-            throw new RequestError(`${context} failed with HTTP ${response.status}.`, response.status >= 500);
+            const retryAfter = body === undefined && response.status === 503 ? response.headers.get("Retry-After") : null;
+            throw new RequestError(`${context} failed with HTTP ${response.status}.`, response.status >= 500,
+                retryAfter === null ? undefined : retryAfterMs(retryAfter));
         }
 
         try {
@@ -402,12 +435,13 @@ export class LeetCodeClient {
         variables: Record<string, unknown>,
         context: string,
         authenticated = false,
+        signal?: AbortSignal,
     ): Promise<T> {
         const params = new URLSearchParams({ query, variables: JSON.stringify(variables) });
         const data = await this.request<{
             data?: T | null;
             errors?: { message?: string }[];
-        }>(`/graphql/?${params}`, context, authenticated);
+        }>(`/graphql/?${params}`, context, authenticated, undefined, "/", signal);
         if (data?.errors?.length || !data?.data) {
             const errors = data?.errors?.map(error => error.message ?? "") ?? [];
             if (errors.some(message => /not authenticated|authentication required|login required/i.test(message))) {
@@ -427,7 +461,7 @@ export class LeetCodeClient {
         return data.data;
     }
 
-    async browse(options: BrowseOptions = {}): Promise<{ problems: ProblemRef[]; total: number }> {
+    async browse(options: BrowseOptions = {}, signal?: AbortSignal): Promise<{ problems: ProblemRef[]; total: number }> {
         const { search, difficulty, skip = 0, limit = 50, tags } = options;
         const filters = { searchKeywords: search || undefined, difficulty, tags };
         const { questionList } = await this.graph<{ questionList: { totalNum: number; data: QuestionNode[] } }>(`
@@ -436,22 +470,108 @@ export class LeetCodeClient {
                     totalNum
                     data { ${refFields} isPaidOnly topicTags { slug } }
                 }
-            }`, { skip, limit, filters }, "Problem search", true);
+            }`, { skip, limit, filters }, "Problem search", true, signal);
         return { problems: questionList.data.map(question => toRef(question)), total: questionList.totalNum };
     }
 
-    async daily(): Promise<ProblemRef> {
-        const result = await this.graph<{ activeDailyCodingChallengeQuestion: { question: QuestionNode } | null }>(`
+    async problemsById(ids: readonly string[]): Promise<ProblemRef[]> {
+        const matches: ProblemRef[] = [];
+        const batchSize = 12;
+        for (let start = 0; start < ids.length; start += batchSize) {
+            const batch = ids.slice(start, start + batchSize);
+            const names = batch.map((_, i) => `problem${i}`);
+            const parameters = names.map(name => `$${name}: QuestionListFilterInput`).join(", ");
+            const variables = Object.fromEntries(names.map((name, i) => [name, { searchKeywords: batch[i] }]));
+            const selections = names.map(name => `
+                ${name}: questionList(categorySlug: "algorithms", skip: 0, limit: 10, filters: $${name}) {
+                    data { ${refFields} isPaidOnly }
+                }`).join("\n");
+            const result = await this.graph<Record<string, { data: QuestionNode[] } | null>>(
+                `query WorkspaceProblemsById(${parameters}) { ${selections} }`,
+                variables, "Legacy Recheck problem lookup", true,
+            );
+            names.forEach((name, i) => {
+                const problem = result[name]?.data.find(item => item.questionFrontendId === batch[i]);
+                if (problem) matches.push(toRef(problem));
+            });
+        }
+        return matches;
+    }
+
+    async latestAcceptedSubmissionIds(slugs: readonly string[], username: string): Promise<Map<string, string>> {
+        const accepted = new Map<string, string>();
+        if (!slugs.length) return accepted;
+        this.requireSession();
+        const uniqueSlugs = [...new Set(slugs.map(pathSlug))];
+        const batchSize = 12;
+        for (let start = 0; start < uniqueSlugs.length; start += batchSize) {
+            const batch = uniqueSlugs.slice(start, start + batchSize);
+            const names = batch.map((_, i) => `problem${i}` as const);
+            const parameters = names.map(name => `$${name}: String!`).join(", ");
+            const variables = Object.fromEntries(names.map((name, i) => [name, batch[i]]));
+            const selections = names.map(name => `
+                ${name}: questionSubmissionList(questionSlug: $${name}, offset: 0, limit: 1, status: 10) {
+                    submissions { id statusDisplay }
+                }`).join("\n");
+            const result = await this.graph<{ userStatus?: { isSignedIn?: boolean; username?: string } } & Record<`problem${number}`, {
+                submissions?: { id?: unknown; statusDisplay?: unknown }[] | null;
+            } | null>>(`query WorkspaceLatestAccepted(${parameters}) { userStatus { isSignedIn username } ${selections} }`,
+                variables, "Accepted submission lookup", true);
+            if (!result.userStatus?.isSignedIn || result.userStatus.username?.toLowerCase() !== username.toLowerCase()) {
+                throw new Error("The signed-in LeetCode account does not match the recheck.");
+            }
+            names.forEach((name, i) => {
+                const submissions = result[name]?.submissions;
+                const latest = Array.isArray(submissions) ? submissions[0] : undefined;
+                if (typeof latest?.statusDisplay !== "string" || latest.statusDisplay.trim().toLowerCase() !== "accepted") return;
+                const rawId = latest.id;
+                const id = typeof rawId === "string" || (typeof rawId === "number" && Number.isSafeInteger(rawId))
+                    ? String(rawId) : "";
+                if (/^[1-9]\d{0,127}$/.test(id)) accepted.set(batch[i], id);
+            });
+        }
+        return accepted;
+    }
+
+    async daily(): Promise<ProblemRef & { dailyCompleted: boolean }> {
+        const result = await this.graph<{
+            activeDailyCodingChallengeQuestion: { question: QuestionNode | null; userStatus: string | null } | null;
+        }>(`
             query WorkspaceDaily {
                 activeDailyCodingChallengeQuestion {
+                    userStatus
                     question { ${refFields} isPaidOnly }
                 }
             }`, {}, "The daily problem", true);
-        const question = result.activeDailyCodingChallengeQuestion?.question;
-        if (!question) {
+        const challenge = result.activeDailyCodingChallengeQuestion;
+        if (!challenge?.question) {
             throw new Error("LeetCode did not return a daily problem.");
         }
-        return toRef(question);
+        return { ...toRef(challenge.question), dailyCompleted: challenge.userStatus === "Finish" };
+    }
+
+    async dailyCalendar(month: string): Promise<DailyChallenge[]> {
+        const parts = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(month);
+        if (!parts || Number(parts[1]) < 1) {
+            throw new Error("Choose a valid calendar month.");
+        }
+        const { dailyCodingChallengeV2 } = await this.graph<{
+            dailyCodingChallengeV2: { challenges: { date: string; userStatus?: string; question: QuestionNode | null }[] } | null;
+        }>(`
+            query WorkspaceDailyCalendar($year: Int!, $month: Int!) {
+                dailyCodingChallengeV2(year: $year, month: $month) {
+                    challenges { date userStatus question { ${refFields} isPaidOnly } }
+                }
+            }`, { year: Number(parts[1]), month: Number(parts[2]) }, "The daily challenge calendar", true);
+        const today = new Date().toISOString().slice(0, 10);
+        return (dailyCodingChallengeV2?.challenges ?? []).flatMap(challenge => {
+            if (!challenge.question || !challenge.date.startsWith(`${month}-`) || challenge.date > today) {
+                return [];
+            }
+            const problem = toRef(challenge.question);
+            if (challenge.userStatus === "Finish") problem.status = "ac";
+            return [{ date: challenge.date, problem }];
+        });
     }
 
     async studyPlan(slug: string): Promise<{ title: string; problems: ProblemRef[] }> {
@@ -474,7 +594,7 @@ export class LeetCodeClient {
         };
     }
 
-    async problem(ref: Pick<ProblemRef, "slug" | "contestSlug">): Promise<Problem> {
+    async problem(ref: Pick<ProblemRef, "slug" | "contestSlug">, signal?: AbortSignal): Promise<Problem> {
         const slug = pathSlug(ref.slug);
         let raw: QuestionNode | null;
         if (ref.contestSlug) {
@@ -485,18 +605,18 @@ export class LeetCodeClient {
                     contestQuestion(contestSlug: $contest, questionSlug: $slug) {
                         question { ${detailFields} }
                     }
-                }`, { contest, slug }, "The contest problem", true);
+                }`, { contest, slug }, "The contest problem", true, signal);
             raw = result.contestQuestion?.question ?? null;
         } else {
             const result = await this.graph<{ question: QuestionNode | null }>(`
                 query WorkspaceProblem($slug: String!) {
                     question(titleSlug: $slug) { ${detailFields} exampleTestcases isPaidOnly }
-                }`, { slug }, "The problem", true);
+                }`, { slug }, "The problem", true, signal);
             raw = result.question;
         }
         if (!raw?.questionId || !raw.content) {
-            const access = raw?.isPaidOnly ? " You may need a LeetCode Premium session." : "";
-            throw new Error(`LeetCode did not return the problem statement.${access}`);
+            if (raw?.isPaidOnly) throw new PremiumProblemUnavailableError();
+            throw new Error("LeetCode did not return the problem statement.");
         }
         const cpp = raw.codeSnippets?.find(snippet => snippet.langSlug === "cpp")?.code ?? "";
         return {
@@ -613,8 +733,8 @@ export class LeetCodeClient {
         };
     }
 
-    async submit(problem: Problem, code: string, signal?: AbortSignal): Promise<Verdict> {
-        return this.judge(problem, code, undefined, signal);
+    async submit(problem: Problem, code: string, signal?: AbortSignal, onJudgeId?: (id: string) => Promise<void>): Promise<Verdict> {
+        return this.judge(problem, code, undefined, signal, undefined, onJudgeId);
     }
 
     async run(problem: Problem, code: string, input: string, signal?: AbortSignal,
@@ -629,7 +749,7 @@ export class LeetCodeClient {
     }
 
     private async judge(problem: Problem, code: string, input?: string, signal?: AbortSignal,
-        caseInputs?: readonly string[]): Promise<Verdict> {
+        caseInputs?: readonly string[], onJudgeId?: (id: string) => Promise<void>): Promise<Verdict> {
         this.requireSession();
         if (!/^\d+$/.test(problem.questionId)) {
             throw new Error("The problem is missing its LeetCode judge ID. Open it from the LeetCode sidebar.");
@@ -663,6 +783,10 @@ export class LeetCodeClient {
         const receivedId = submit ? response?.submission_id : response?.interpret_id;
         const id = submissionId(receivedId);
         if (!id) {
+            const throttled = [response?.error, response?.message, response?.detail, response?.status_msg]
+                .some(value => typeof value === "string" && /rate.limit|too\s+(?:many (?:requests|submissions)|fast|frequent|often|quickly|soon)/i.test(value));
+            if (throttled) throw new RequestError(`${context} was rate limited by LeetCode. Wait before trying again.`,
+                false, retryAfterMs(null));
             const nextStep = submit ? " Check your LeetCode submission history before submitting again." : "";
             const issue = receivedId == null ? "no judge ID" : "a judge ID in an unrecognized format";
             const fields = ["interpret_id", "submission_id", "error", "errors", "status", "status_msg", "message", "detail"]
@@ -671,6 +795,7 @@ export class LeetCodeClient {
             const summary = fields.length ? fields.join(", ") : "no known judge fields";
             throw new Error(`${context} returned ${issue}.${nextStep}\nJudge response fields: ${summary}`);
         }
+        if (onJudgeId) await onJudgeId(id);
         return this.waitForVerdict(id, input, signal, caseInputs);
     }
 
@@ -685,7 +810,8 @@ export class LeetCodeClient {
     private async waitForVerdict(id: string, runInput?: string, signal?: AbortSignal,
         caseInputs?: readonly string[]): Promise<Verdict> {
         const deadline = Date.now() + 60_000;
-        const pending = (detail: string): Verdict => ({ state: "PENDING", status: "Verdict pending", id, detail });
+        const pending = (detail: string, retryAfterMs?: number): Verdict =>
+            ({ state: "PENDING", status: "Verdict pending", id, detail, retryAfterMs });
         try {
             while (Date.now() < deadline) {
                 const result = await this.request<JudgeResult>(
@@ -698,7 +824,8 @@ export class LeetCodeClient {
             }
         } catch (error) {
             const brief = signal?.aborted ? "Stopped waiting for LeetCode." : (error as Error).message;
-            return pending(`${brief} LeetCode already returned judge ID ${id}.`);
+            return pending(`${brief} LeetCode already returned judge ID ${id}.`,
+                error instanceof RequestError ? error.retryAfterMs : undefined);
         }
         return pending(`LeetCode is still judging ID ${id}.`);
     }

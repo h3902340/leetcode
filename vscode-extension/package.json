@@ -2,7 +2,7 @@
   "name": "leetcode-workspace",
   "displayName": "LeetCode Workspace",
   "description": "Browse LeetCode, solve in C++, run examples, and submit from VS Code.",
-  "version": "0.1.8",
+  "version": "0.1.23",
   "publisher": "jiahojian",
   "engines": {
     "vscode": "^1.96.0"
@@ -136,6 +136,12 @@
         "category": "LeetCode"
       },
       {
+        "command": "lcWorkspace.pushGitHub",
+        "title": "Push Solution to GitHub",
+        "icon": "$(github)",
+        "category": "LeetCode"
+      },
+      {
         "command": "lcWorkspace.checkVerdict",
         "title": "Check Verdict",
         "category": "LeetCode"
@@ -143,6 +149,16 @@
       {
         "command": "lcWorkspace.copy",
         "title": "Copy Submission Code",
+        "category": "LeetCode"
+      },
+      {
+        "command": "lcWorkspace.legacyRecheck",
+        "title": "Recheck Legacy Solutions",
+        "category": "LeetCode"
+      },
+      {
+        "command": "lcWorkspace.legacyContinue",
+        "title": "Continue All Legacy Rechecks",
         "category": "LeetCode"
       },
       {
@@ -167,12 +183,23 @@
           "command": "lcWorkspace.submit",
           "when": "lcWorkspace.solutionEditor && resourceLangId == cpp && isWorkspaceTrusted",
           "group": "navigation@33"
+        },
+        {
+          "command": "lcWorkspace.pushGitHub",
+          "when": "lcWorkspace.githubSolutionEditor && isWorkspaceTrusted",
+          "group": "navigation@34"
         }
       ]
     },
     "configuration": {
       "title": "LeetCode Workspace",
       "properties": {
+        "lcWorkspace.legacyRecheckBatchSize": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 3,
+          "description": "Maximum real practice submissions per Legacy Recheck invocation. Submissions are at least 60 seconds apart."
+        },
         "lcWorkspace.username": {
           "type": "string",
           "default": "",

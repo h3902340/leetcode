@@ -5,22 +5,37 @@
   const root = document.querySelector("#app");
   const pending = new Map();
   let requestId = 0;
-  const sections = [["problems", "Problem Set"], ["contests", "Contests"], ["plans", "Study Plans"]];
+  const sections = [["problems", "Problem Set"], ["calendar", "Daily Calendar"], ["contests", "Contests"], ["plans", "Study Plans"]];
   const plans = [["leetcode-75", "LeetCode 75"], ["top-interview-150", "Top Interview 150"]];
+  const difficultyTiers = { easy: "Easy", medium: "Medium", hard: "Hard" };
+  const calendarMonthLabel = new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric", timeZone: "UTC" });
+  const calendarDateLabel = new Intl.DateTimeFormat(undefined, { dateStyle: "full", timeZone: "UTC" });
+  const recentlySolved = new Set();
   const state = {
     view: { kind: "practice" },
     section: "problems",
     search: "",
     difficulty: "",
+    recheckFailed: false,
     page: 1,
     contestFilter: "current",
     contestSearch: "",
     contestPage: 1,
+    calendarMonth: new Date().toISOString().slice(0, 7),
     account: undefined
   };
   const dataCache = new Map();
+  const activeLoads = new Map();
+  const idleThreshold = 60_000;
+  let lastContact = Date.now();
+  let lastResume = lastContact;
+  let lastTimerTick = lastContact;
+  let networkResumeTimer;
   let headerAccount;
   let accountRevision = 0;
+  let problemRatings = {};
+  let ratingRevision = 0;
+  let contestEndTimer;
 
   function request(action, data) {
     const id = ++requestId;
@@ -29,20 +44,20 @@
         pending.delete(id);
         reject(new Error("VS Code took too long to respond. Try again."));
       }, 360_000);
-      pending.set(id, { resolve, reject, timeout });
+      pending.set(id, { action, resolve, reject, timeout });
       vscode.postMessage({ type: "request", id, action, data });
     });
   }
 
-  function getCached(action, maxAge) {
+  function getCached(action, maxAge, data, key = action) {
     const now = Date.now();
-    const cached = dataCache.get(action);
+    const cached = dataCache.get(key);
     if (cached && cached.until > now) return cached.promise;
-    const promise = request(action).catch(error => {
-      if (dataCache.get(action)?.promise === promise) dataCache.delete(action);
+    const promise = request(action, data).catch(error => {
+      if (dataCache.get(key)?.promise === promise) dataCache.delete(key);
       throw error;
     });
-    dataCache.set(action, { promise, until: now + maxAge });
+    dataCache.set(key, { promise, until: now + maxAge });
     return promise;
   }
 
@@ -118,12 +133,13 @@
     try {
       const account = await request("account");
       if (key !== accountRevision) return;
-      const wasUnknown = state.account === undefined;
+      const changed = state.account === undefined || state.account.username !== account?.username ||
+        state.account.defaultUsername !== account?.defaultUsername;
       state.account = account ?? {};
       renderAccount();
-      if (state.view.kind === "profile" && wasUnknown) render();
+      if (state.view.kind === "profile" && changed) render();
     } catch {
-      if (key !== accountRevision) return;
+      if (key !== accountRevision || state.account) return;
       state.account = {};
       renderAccount();
       if (state.view.kind === "profile") render();
@@ -149,6 +165,8 @@
   }
 
   function render() {
+    clearTimeout(contestEndTimer);
+    activeLoads.clear();
     const page = state.view.kind === "profile" ? "profile" : "practice";
     const top = node("header", "workspace-header");
     top.append(
@@ -165,7 +183,10 @@
     renderAccount();
     if (page === "profile") {
       if (!state.account) content.append(note("Loading your account…"));
-      else window.renderWorkspaceProfile?.({ mount: content, request, openProblem, account: state.account });
+      else window.renderWorkspaceProfile?.({
+        mount: content, request, openProblem, problemDifficulty, account: state.account,
+        onResume: reload => activeLoads.set(content, reload)
+      });
       return;
     }
     switch (state.view.kind) {
@@ -176,21 +197,43 @@
     }
   }
 
-  async function loadInto(container, loading, getData, renderData) {
+  async function loadInto(container, loading, getData, renderData, resume = false) {
+    const reload = () => loadInto(container, loading, getData, renderData);
+    activeLoads.set(container, () => loadInto(container, loading, getData, renderData, true));
     const generation = (container.loadGeneration ?? 0) + 1;
     container.loadGeneration = generation;
+    const keepContent = resume && container.dataset.loaded === "true";
     container.setAttribute("aria-busy", "true");
-    container.replaceChildren(note(loading));
+    if (!keepContent) {
+      delete container.dataset.loaded;
+      container.replaceChildren(note(loading));
+    }
     const isCurrent = () => container.isConnected && container.loadGeneration === generation;
     try {
       const result = await getData();
       if (!isCurrent()) return;
+      delete container.dataset.loaded;
       container.replaceChildren();
       renderData(result);
+      container.dataset.loaded = "true";
     } catch (error) {
-      if (isCurrent()) reportError(container, error, () => loadInto(container, loading, getData, renderData));
+      if (isCurrent() && container.dataset.loaded !== "true") reportError(container, error, reload);
     } finally {
       if (isCurrent()) container.removeAttribute("aria-busy");
+    }
+  }
+
+  function resumeConnection(force = false) {
+    const now = Date.now();
+    if (document.hidden || navigator.onLine === false || now - lastResume < 5_000 ||
+        (!force && now - Math.max(lastContact, lastResume) < idleThreshold)) return;
+    lastResume = now;
+    dataCache.clear();
+    void loadAccount();
+    for (const [container, reload] of activeLoads) {
+      if (!container.isConnected) continue;
+      if (state.view.kind === "problem" && (state.view.ref.contestSlug || container.dataset.loaded === "true")) continue;
+      reload();
     }
   }
 
@@ -214,21 +257,79 @@
     return node("span", `badge${variant ? ` ${variant}` : ""}`, text);
   }
 
-  function difficulty(value) {
-    const known = { easy: "Easy", medium: "Medium", hard: "Hard" };
-    const key = String(value ?? "").toLowerCase();
-    return known[key] ? badge(known[key], `difficulty-${key}`) : node("span", "text-muted", "—");
+  function updateProblemDifficulty(target) {
+    const tier = target.dataset.officialDifficulty.toLowerCase();
+    const label = Object.hasOwn(difficultyTiers, tier) ? difficultyTiers[tier] : undefined;
+    const rating = problemRatings[target.dataset.ratingSlug];
+    const rated = Number.isInteger(rating);
+    if (!rated && !label) {
+      const missing = node("span", "text-muted", "—");
+      missing.title = "Difficulty unavailable";
+      missing.append(node("span", "sr-only", " Difficulty unavailable"));
+      target.replaceChildren(missing);
+      return;
+    }
+    const value = badge(rated ? String(rating) : label, label ? `difficulty-${tier}` : undefined);
+    if (rated) {
+      value.classList.add("difficulty-rating");
+      value.title = "Unofficial difficulty rating from Zerotrac";
+      value.append(node("span", "sr-only", " unofficial difficulty rating"));
+    }
+    target.replaceChildren(value);
   }
 
-  function progress(value) {
+  function problemDifficulty(problem) {
+    const target = node("span", "problem-difficulty");
+    target.dataset.ratingSlug = problem.slug;
+    target.dataset.officialDifficulty = problem.difficulty ?? "";
+    updateProblemDifficulty(target);
+    return target;
+  }
+
+  async function refreshProblemRatings(force = false) {
+    const revision = ++ratingRevision;
+    try {
+      const ratings = await request("problemRatings", { force });
+      if (revision !== ratingRevision || !ratings) return;
+      problemRatings = ratings;
+      root.querySelectorAll("[data-rating-slug]").forEach(updateProblemDifficulty);
+    } catch {
+      // Keep the last displayed ratings during a failed refresh.
+    }
+  }
+
+  function problemStatusKind(value) {
     const key = String(value ?? "").toLowerCase();
-    if (key === "ac" || key === "solved") return badge("Solved", "positive");
-    if (key === "notac" || key === "attempted" || key === "not_ac") return badge("Attempted", "waiting");
-    return node("span", "text-muted", "—");
+    if (key === "ac" || key === "solved") return "solved";
+    if (key === "notac" || key === "attempted" || key === "not_ac") return "attempted";
+  }
+
+  function problemStatus(value) {
+    const kind = problemStatusKind(value);
+    const marker = node("span", "problem-status");
+    if (kind) {
+      const status = kind === "solved" ? "Solved" : "Attempted";
+      marker.classList.add(`problem-status--${kind}`);
+      marker.title = status;
+      marker.append(node("span", "sr-only", status));
+    } else {
+      marker.setAttribute("aria-hidden", "true");
+    }
+    return marker;
+  }
+
+  function markProblemTitleSolved(mount) {
+    const title = mount.querySelector("[data-page-title]");
+    if (!title || title.querySelector(".problem-title-status")) return;
+    const marker = problemStatus("ac");
+    marker.classList.add("problem-title-status");
+    title.append("\u00a0", marker);
+    mount.querySelector(".problem-attempted")?.remove();
   }
 
   function problemTitle(problem) {
-    return problem.id ? `${problem.id}. ${problem.title}` : problem.title ?? problem.slug;
+    if (problem.id && problem.title) return `${problem.id}. ${problem.title}`;
+    return problem.title ?? problem.slug ?? `#${problem.id}`;
   }
 
   function table(columns) {
@@ -255,16 +356,25 @@
     return td;
   }
 
-  function problemList(problems, onProblem = openProblem, emptyText = "No problems match your search.") {
+  function problemList(problems, onProblem, emptyText = "No problems match your search.", rechecks = false) {
     if (!problems?.length) return empty(emptyText);
-    const { wrapper, body } = table([["Problem", "title-column"], ["Difficulty", "difficulty-column"], ["Progress", "status-column"]]);
+    const columns = [["Problem", rechecks ? undefined : "title-column"], ["Difficulty", "difficulty-column"]];
+    if (rechecks) columns.push(["Recheck verdict", "recheck-verdict-column"]);
+    const { wrapper, body } = table(columns);
     for (const problem of problems) {
       const row = node("tr");
       const name = node("div", "problem-name");
-      name.append(button(problemTitle(problem), () => onProblem(problem), "row-link"));
+      const open = button(problemTitle(problem), () => {
+        if (onProblem) onProblem(problem, open);
+        else openProblem(problem);
+      }, "row-link");
+      name.append(open);
       if (problem.paidOnly) name.append(badge("Premium", "text-muted"));
-      row.append(cell(name), cell(difficulty(problem.difficulty), "difficulty-column"),
-        cell(progress(problem.status), "status-column"));
+      const title = node("div", "problem-row-title");
+      if (!rechecks) title.append(problemStatus(problem.status));
+      title.append(name);
+      row.append(cell(title), cell(problemDifficulty(problem), "difficulty-column"));
+      if (rechecks) row.append(cell(problem.recheckVerdict, "recheck-verdict-column"));
       body.append(row);
     }
     return wrapper;
@@ -299,14 +409,127 @@
 
   function renderDaily(card) {
     loadInto(card, "Loading today’s challenge…", () => getCached("daily", 120_000), problem => {
+      card.dataset.dailyProblem = problem.slug;
       const meta = node("div", "daily-meta");
-      meta.append(node("div", "eyebrow", "Daily Challenge"), difficulty(problem.difficulty));
+      meta.append(node("div", "eyebrow", "Daily Challenge"), problemDifficulty(problem));
       const title = node("h2", "daily-title", problemTitle(problem));
+      if (problem.dailyCompleted) {
+        const marker = problemStatus("ac");
+        marker.classList.add("problem-title-status");
+        title.append("\u00a0", marker);
+      }
       const text = node("div", "daily-copy");
       text.append(meta, title);
       const open = button("Open Daily Challenge", () => openProblem(problem), "button primary");
       card.append(text, open);
     });
+  }
+
+  function setCalendarDayStatus(day, status) {
+    const marker = problemStatus(status);
+    const header = day.querySelector(".calendar-day-top");
+    header.querySelector(".problem-status")?.remove();
+    header.append(marker);
+    day.setAttribute("aria-label", [day.title, marker.title].filter(Boolean).join(" · "));
+  }
+
+  function calendarGrid(month, entries) {
+    const today = new Date().toISOString().slice(0, 10);
+    const challenges = new Map(entries.map(({ date, problem }) => [date, problem]));
+    const first = new Date(`${month}-01T00:00:00Z`);
+    const last = new Date(first);
+    last.setUTCMonth(first.getUTCMonth() + 1, 0);
+    const calendar = node("table", "calendar-grid");
+    calendar.setAttribute("aria-labelledby", "daily-calendar-month");
+    const head = node("thead");
+    const labels = node("tr");
+    for (const day of ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]) {
+      const label = node("th", "", day.slice(0, 3));
+      label.scope = "col";
+      label.setAttribute("aria-label", day);
+      labels.append(label);
+    }
+    head.append(labels);
+    calendar.append(head);
+
+    const body = node("tbody");
+    const offset = first.getUTCDay();
+    const size = Math.ceil((offset + last.getUTCDate()) / 7) * 7;
+    let row;
+    for (let i = 0; i < size; i++) {
+      if (i % 7 === 0) {
+        row = node("tr");
+        body.append(row);
+      }
+      const cell = node("td");
+      row.append(cell);
+      const number = i - offset + 1;
+      if (number < 1 || number > last.getUTCDate()) continue;
+      const date = `${month}-${String(number).padStart(2, "0")}`;
+      const problem = date <= today ? challenges.get(date) : undefined;
+      const day = problem
+        ? button("", () => openProblem(problem), "calendar-day calendar-day--open")
+        : node("span", "calendar-day calendar-day--empty");
+      const header = node("span", "calendar-day-top");
+      header.append(node("span", "calendar-day-number", String(number)));
+      day.append(header);
+      if (date === today) day.setAttribute("aria-current", "date");
+      if (problem) {
+        day.dataset.calendarProblem = problem.slug;
+        day.title = `${calendarDateLabel.format(new Date(date + "T00:00:00Z"))} · ${problemTitle(problem)}`;
+        setCalendarDayStatus(day, recentlySolved.has(problem.slug) ? "ac" : problem.status);
+        const difficulty = problemDifficulty(problem);
+        difficulty.id = `calendar-difficulty-${date}`;
+        day.setAttribute("aria-describedby", difficulty.id);
+        day.append(node("span", "calendar-problem-title", problem.title), difficulty);
+      }
+      cell.append(day);
+    }
+    calendar.append(body);
+    return calendar;
+  }
+
+  function renderCalendar(mount) {
+    const section = node("section", "daily-calendar");
+    section.setAttribute("aria-label", "Daily Challenge Calendar");
+    const toolbar = node("div", "toolbar calendar-toolbar");
+    const title = node("h2", "calendar-month");
+    title.id = "daily-calendar-month";
+    title.setAttribute("aria-live", "polite");
+    const controls = node("div", "actions");
+    const previous = button("Previous month", () => change(-1));
+    const next = button("Next month", () => change(1));
+    const current = button("This month", () => {
+      state.calendarMonth = new Date().toISOString().slice(0, 7);
+      load();
+    });
+    controls.append(previous, next, current);
+    toolbar.append(title, controls);
+    const body = node("div", "calendar-body");
+    section.append(toolbar, body, node("p", "calendar-time-zone", "Dates follow LeetCode’s UTC reset."));
+    mount.append(section);
+
+    function change(offset) {
+      const date = new Date(`${state.calendarMonth}-01T00:00:00Z`);
+      date.setUTCMonth(date.getUTCMonth() + offset);
+      state.calendarMonth = date.toISOString().slice(0, 7);
+      load();
+    }
+
+    function load() {
+      const { calendarMonth: month } = state;
+      const thisMonth = new Date().toISOString().slice(0, 7);
+      title.textContent = calendarMonthLabel.format(new Date(`${month}-01T00:00:00Z`));
+      previous.disabled = month === "0001-01";
+      next.disabled = current.disabled = month >= thisMonth;
+      loadInto(body, "Loading daily challenges…",
+        () => getCached("dailyCalendar", 60_000, { month }, `calendar:${month}`),
+        entries => {
+          body.append(calendarGrid(month, entries));
+          if (!entries.length) body.append(empty("No daily challenges are available for this month."));
+        });
+    }
+    load();
   }
 
   function renderPractice(mount) {
@@ -321,6 +544,7 @@
     mount.append(contents);
     ({
       problems: renderProblems,
+      calendar: renderCalendar,
       contests: renderContests,
       plans: renderPlans
     })[state.section](contents);
@@ -332,39 +556,77 @@
     form.setAttribute("aria-label", "Find LeetCode problems");
     const { field, input } = searchInput("Problem name or number", state.search, "Search by name or number");
     const fieldDifficulty = node("label", "field");
-    fieldDifficulty.append(node("span", "sr-only", "Difficulty"));
+    fieldDifficulty.append(node("span", "sr-only", "LeetCode difficulty tier"));
     const select = node("select", "input");
-    for (const [value, name] of [["", "Any difficulty"], ["EASY", "Easy"], ["MEDIUM", "Medium"], ["HARD", "Hard"]]) {
+    for (const [value, name] of [["", "Any LeetCode tier"], ["EASY", "Easy"], ["MEDIUM", "Medium"], ["HARD", "Hard"]]) {
       const option = node("option", "", name);
       option.value = value;
       select.append(option);
     }
     select.value = state.difficulty;
     fieldDifficulty.append(select);
+    const fieldRecheck = node("label", "field");
+    fieldRecheck.append(node("span", "sr-only", "Legacy Recheck filter"));
+    const recheck = node("select", "input");
+    for (const [value, label] of [["", "All problems"], ["failed", "Failed rechecks"]]) {
+      const option = node("option", "", label);
+      option.value = value;
+      recheck.append(option);
+    }
+    recheck.value = state.recheckFailed ? "failed" : "";
+    fieldRecheck.append(recheck);
     const apply = node("button", "button", "Search");
     apply.type = "submit";
-    form.append(field, fieldDifficulty, apply);
+    form.append(field, fieldDifficulty, fieldRecheck, apply);
+    const feedback = node("div", "action-feedback");
     const results = node("div");
-    mount.append(form, results);
+    mount.append(form, feedback, results);
 
     const load = () => {
       const query = { search: state.search, difficulty: state.difficulty, page: state.page };
-      loadInto(results, "Loading problems…", () => request("problems", query), ({ problems, total, page, pageSize }) => {
-        results.append(problemList(problems), pagination(page, pageSize, total, next => {
-          state.page = next;
-          load();
-        }));
-      });
+      const failedOnly = state.recheckFailed;
+      const getProblems = failedOnly ? async () => {
+        const failures = await getCached("legacyRecheckFailures", 30_000);
+        const search = query.search.toLowerCase().replace(/^#(?=\d)/, "");
+        const matches = failures.filter(problem =>
+          (!query.difficulty || problem.difficulty?.toUpperCase() === query.difficulty) &&
+          (!search || problemTitle(problem).toLowerCase().includes(search)));
+        const pageSize = 30;
+        const start = (query.page - 1) * pageSize;
+        return { problems: matches.slice(start, start + pageSize), total: matches.length, page: query.page, pageSize };
+      } : () => request("problems", query);
+      const openFailure = (problem, control) => {
+        if (problem.slug) openProblem(problem);
+        else void runAction(control, "openLegacySource", { id: problem.id }, feedback);
+      };
+      feedback.replaceChildren();
+      loadInto(results, failedOnly ? "Loading failed rechecks…" : "Loading problems…", getProblems,
+        ({ problems, total, page, pageSize }) => {
+          const list = failedOnly ? problemList(problems, openFailure, "No failed rechecks match these filters.", true)
+            : problemList(problems);
+          results.append(list, pagination(page, pageSize, total, next => {
+            state.page = next;
+            load();
+          }));
+        });
     };
 
     form.addEventListener("submit", event => {
       event.preventDefault();
       state.search = input.value.trim();
       state.difficulty = select.value;
+      if (recheck.value === "failed" && (!state.recheckFailed || event.submitter === apply)) {
+        dataCache.delete("legacyRecheckFailures");
+      }
+      state.recheckFailed = recheck.value === "failed";
       state.page = 1;
       load();
     });
     select.addEventListener("change", () => form.requestSubmit());
+    recheck.addEventListener("change", () => form.requestSubmit());
+    mount.addEventListener("legacyRechecksChanged", () => {
+      if (state.recheckFailed) load();
+    });
     load();
   }
 
@@ -446,11 +708,20 @@
     const body = node("div", "detail-body");
     mount.append(body);
     loadInto(body, "Loading contest…", () => request("contest", { slug: view.slug }), ({ contest, problems }) => {
+      clearTimeout(contestEndTimer);
       const actions = node("div", "toolbar detail-toolbar");
       const feedback = node("div", "action-feedback");
       const phase = contestState(contest);
       const subtitle = node("p", "contest-meta", contestDate(contest.startTime));
-      subtitle.append(contestBadge(contest));
+      const phaseBadge = contestBadge(contest);
+      subtitle.append(phaseBadge);
+      if (phase === "Live") {
+        const remaining = (contest.startTime + contest.duration) * 1000 - Date.now();
+        contestEndTimer = setTimeout(() => {
+          phaseBadge.replaceWith(contestBadge(contest));
+          void refreshProblemRatings(true);
+        }, Math.max(0, remaining));
+      }
       const open = button(
         contest.registered === false && phase !== "Past" ? "Register on LeetCode" : "Open on LeetCode",
         () => runAction(open, "openContestSite", { slug: contest.slug }, feedback)
@@ -511,11 +782,18 @@
     const renderStatement = problem => {
       body.append(heading(problemTitle(problem)));
       const meta = node("div", "problem-meta");
-      if (problem.difficulty) meta.append(difficulty(problem.difficulty));
+      meta.append(problemDifficulty({ ...problem, difficulty: problem.difficulty ?? view.ref.difficulty }));
       if (problem.paidOnly) meta.append(badge("Premium"));
-      if (problem.status) meta.append(progress(problem.status));
+      const status = problemStatusKind(problem.status);
+      const solved = status === "solved" || recentlySolved.has(problem.slug);
+      if (status === "attempted" && !solved) {
+        const attempted = badge("Attempted", "waiting");
+        attempted.classList.add("problem-attempted");
+        meta.append(attempted);
+      }
       if (problem.contestSlug) meta.append(badge(problem.contestSlug.replace(/-/g, " ")));
       body.append(meta);
+      if (solved) markProblemTitleSolved(body);
       const actions = node("div", "actions problem-actions");
       const feedback = node("div", "action-feedback");
       const populateActions = solutionOpen => {
@@ -529,7 +807,8 @@
           actions.append(edit);
         }
         if (solutionOpen) {
-          for (const [action, label] of [["runLocal", "Run Examples"], ["runRemote", "Run on LeetCode"], ["submit", "Submit Solution"]]) {
+          for (const [action, label] of [["runLocal", "Run Examples"], ["runRemote", "Run on LeetCode"],
+            ["submit", "Submit Solution"], ["pushGitHub", "Push to GitHub"]]) {
             const control = button(label, () => runAction(control, action, data, feedback),
               action === "runRemote" ? "button primary" : "button");
             actions.append(control);
@@ -564,22 +843,62 @@
     if (message.type === "response") {
       const task = pending.get(message.id);
       if (!task) return;
+      if (!message.error && task.action !== "problemRatings") lastContact = Date.now();
       clearTimeout(task.timeout);
       pending.delete(message.id);
       if (message.error) task.reject(new Error(message.error));
       else task.resolve(message.data);
     } else if (message.type === "navigate") {
       routeFromHost(message);
+    } else if (message.type === "resume") {
+      resumeConnection();
     } else if (message.type === "accountChanged") {
       dataCache.clear();
+      recentlySolved.clear();
       state.account = undefined;
       if (state.view.kind === "problem") state.view = { ...state.view, loaded: undefined };
       loadAccount();
       render();
+    } else if (message.type === "problemSolved") {
+      recentlySolved.add(message.slug);
+      dataCache.delete("legacyRecheckFailures");
+      root.querySelector(".practice-content")?.dispatchEvent(new Event("legacyRechecksChanged"));
+      dataCache.delete("daily");
+      const daily = root.querySelector(".daily-card");
+      if (daily && (!daily.dataset.dailyProblem || daily.dataset.dailyProblem === message.slug)) renderDaily(daily);
+      if (state.view.kind === "problem" && state.view.ref.slug === message.slug) {
+        markProblemTitleSolved(root);
+      }
+      root.querySelectorAll("[data-calendar-problem]").forEach(day => {
+        if (day.dataset.calendarProblem === message.slug) setCalendarDayStatus(day, "ac");
+      });
     }
   });
 
   render();
   vscode.postMessage({ type: "ready" });
   loadAccount();
+  void refreshProblemRatings();
+  setInterval(() => {
+    if (!document.hidden) void refreshProblemRatings(true);
+  }, 5 * 60_000);
+  setInterval(() => {
+    const now = Date.now();
+    if (now - lastTimerTick > idleThreshold) resumeConnection(true);
+    lastTimerTick = now;
+  }, 30_000);
+  window.addEventListener("online", () => {
+    clearTimeout(networkResumeTimer);
+    const wait = 5_000 - (Date.now() - lastResume);
+    if (wait <= 0) resumeConnection(true);
+    else networkResumeTimer = setTimeout(() => resumeConnection(true), wait);
+  });
+  window.addEventListener("pointerdown", () => resumeConnection(), { passive: true });
+  window.addEventListener("keydown", () => resumeConnection());
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) {
+      resumeConnection();
+      void refreshProblemRatings();
+    }
+  });
 })();

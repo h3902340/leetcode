@@ -2,35 +2,43 @@ import * as vscode from "vscode";
 import { execFile } from "node:child_process";
 import { access, cp, mkdir } from "node:fs/promises";
 import path from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { promisify, stripVTControlCharacters } from "node:util";
 import { BrowserAuthorization } from "./browserAuth";
-import { LeetCodeClient, parseSession, Problem, ProblemRef, Session, Verdict } from "./client";
+import { isTransientReadError, LeetCodeClient, parseSession, Problem, ProblemRef, Session, Verdict } from "./client";
 import { Dashboard } from "./dashboard";
 import { canRunLocally, extractExamples, runExamples } from "./examples";
 import { runExistingDriver } from "./existing";
+import { pushSolutionToGitHub } from "./githubPush";
+import { recheckLegacySolutions } from "./legacyCommand";
+import { readLegacyFailures } from "./legacyResults";
+import { sourceSha256 } from "./legacyRecheck";
+import { ProblemRatings } from "./problemRatings";
 import { ResultsAction, ResultsSnapshot, ResultsView } from "./results";
 import { statementHtml } from "./statement";
+import { mappedSubmissionSource } from "./submissionSource";
 import { SolutionWorkspace, submissionSource } from "./workspace";
 
 const prefix = "lcWorkspace";
 const secretKey = "leetcode.webSession";
 const chromeHelperOrigin = "chrome-extension://mpadbdgnmgofbakhfemfnfhaljacniba";
+const dashboardReads = new Set(["daily", "dailyCalendar", "problems", "contests", "contest", "plan", "profile", "problem"]);
 type SolutionTarget = vscode.Uri | string;
 
 interface ResultRun {
   document?: vscode.Uri;
   snapshot: ResultsSnapshot;
+  submission?: { slug: string; account: string };
+  source?: RemoteSource;
+}
+
+interface RemoteSource {
+  document: vscode.TextDocument;
+  version: number;
+  submission: ReturnType<typeof mappedSubmissionSource>;
 }
 function settings(uri?: vscode.Uri): vscode.WorkspaceConfiguration {
   return vscode.workspace.getConfiguration(prefix, uri);
-}
-
-function item(label: string, icon: string, command?: string, description?: string): vscode.TreeItem {
-  const result = new vscode.TreeItem(label);
-  result.iconPath = new vscode.ThemeIcon(icon);
-  result.description = description;
-  if (command) result.command = { command: `${prefix}.${command}`, title: label };
-  return result;
 }
 
 function slugFrom(text: string, section: string): string {
@@ -50,6 +58,17 @@ function requireTrust(): void {
 
 function plain(text: string): string {
   return stripVTControlCharacters(text).replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, "");
+}
+
+function characterAtByteColumn(line: string, column: number): number | undefined {
+  let bytes = 0;
+  let character = 0;
+  for (const codePoint of line) {
+    bytes += Buffer.byteLength(codePoint);
+    if (column <= bytes) return character;
+    character += codePoint.length;
+  }
+  return column === bytes + 1 ? character : undefined;
 }
 
 function textInput(value: unknown, limit = 200): string {
@@ -88,12 +107,22 @@ export function activate(context: vscode.ExtensionContext): void {
       }
     });
   });
-  const dashboard = new Dashboard(context.extensionUri, requestDashboard);
+  const dashboard = new Dashboard(context.extensionUri, async (action, data) => {
+    try {
+      return await requestDashboard(action, data);
+    } catch (error) {
+      if (!dashboardReads.has(action) || !isTransientReadError(error)) throw error;
+      await delay(2_000);
+      return requestDashboard(action, data);
+    }
+  });
   const resultsView = new ResultsView(context.extensionUri, handleResultsAction);
+  const runtimeDiagnostics = vscode.languages.createDiagnosticCollection("leetcode");
+  const latestSources = new WeakMap<vscode.TextDocument, RemoteSource>();
   const output = vscode.window.createOutputChannel("LeetCode");
-  const homeChanged = new vscode.EventEmitter<void>();
   const codeLensChanged = new vscode.EventEmitter<void>();
   const cache = new Map<string, Problem>();
+  const problemRatings = new ProblemRatings();
   const dashboardSolutions = new Map<string, vscode.TextDocument>();
   const running = new Set<string>();
   let account: string | undefined = context.globalState.get("lcWorkspace.account");
@@ -101,19 +130,39 @@ export function activate(context: vscode.ExtensionContext): void {
   let signInAttempt: Promise<void> | undefined;
   let displayedRun: ResultRun | undefined;
 
-  const home = vscode.window.createTreeView("leetcodeWorkspace.home", {
+  const launcher = vscode.window.createTreeView("leetcodeWorkspace.home", {
     treeDataProvider: {
-      onDidChangeTreeData: homeChanged.event,
       getTreeItem: (node: vscode.TreeItem) => node,
-      getChildren: () => [
-        item("Practice", "book", "practice"),
-        item("Profile", "account", "profile", account)
-      ]
+      getChildren: () => []
     }
   });
-  context.subscriptions.push(home, homeChanged, codeLensChanged, dashboard, resultsView, output, browserAuth,
+  let openingDashboard = false;
+  async function openFromActivityBar(): Promise<void> {
+    if (!launcher.visible || openingDashboard) return;
+    openingDashboard = true;
+    // Activity Bar icons open a view container. Use the empty view as a launcher.
+    try {
+      await vscode.commands.executeCommand("workbench.action.closeSidebar");
+    } finally {
+      openingDashboard = false;
+      dashboard.reveal();
+    }
+  }
+  function activateLauncher(): void {
+    void openFromActivityBar().catch(() => {
+      void vscode.window.showErrorMessage("LeetCode could not close the Side Bar.");
+    });
+  }
+  context.subscriptions.push(launcher, launcher.onDidChangeVisibility(({ visible }) => {
+    if (visible) activateLauncher();
+  }), codeLensChanged, dashboard, resultsView, output, browserAuth,
     vscode.window.registerWebviewViewProvider(ResultsView.viewId, resultsView));
-  context.subscriptions.push(vscode.window.onDidChangeActiveTextEditor(updateEditorActions),
+  activateLauncher();
+  context.subscriptions.push(runtimeDiagnostics, vscode.window.onDidChangeActiveTextEditor(updateEditorActions),
+    vscode.workspace.onDidChangeTextDocument(({ document, contentChanges }) => {
+      if (contentChanges.length) clearRuntimeDiagnostic(document);
+    }),
+    vscode.workspace.onDidCloseTextDocument(clearRuntimeDiagnostic),
     vscode.workspace.onDidGrantWorkspaceTrust(() => {
       codeLensChanged.fire();
       updateEditorActions(vscode.window.activeTextEditor);
@@ -126,8 +175,21 @@ export function activate(context: vscode.ExtensionContext): void {
       (Boolean(sourceFiles.identify(document)) || /^[0-9]+\.cpp$/.test(path.basename(document.fileName)));
   }
 
+  function isPublishableSolution(document: vscode.TextDocument): boolean {
+    return isSolution(document) ||
+      (vscode.workspace.isTrusted && document.uri.scheme === "file" && document.languageId === "c" &&
+        Boolean(vscode.workspace.getWorkspaceFolder(document.uri)) && /^[0-9]+\.c$/.test(path.basename(document.fileName)));
+  }
+
   function updateEditorActions(editor: vscode.TextEditor | undefined): void {
     void vscode.commands.executeCommand("setContext", "lcWorkspace.solutionEditor", Boolean(editor && isSolution(editor.document)));
+    void vscode.commands.executeCommand("setContext", "lcWorkspace.githubSolutionEditor",
+      Boolean(editor && isPublishableSolution(editor.document)));
+  }
+
+  function clearRuntimeDiagnostic(document: vscode.TextDocument): void {
+    latestSources.delete(document);
+    runtimeDiagnostics.delete(document.uri);
   }
 
   function beginResult(mode: ResultsSnapshot["mode"], status: string, document?: vscode.TextDocument, title?: string): ResultRun {
@@ -193,7 +255,6 @@ export function activate(context: vscode.ExtensionContext): void {
     lastJudgeId = undefined;
     account = username;
     await context.globalState.update("lcWorkspace.account", username);
-    homeChanged.fire();
     dashboard.accountChanged();
   }
 
@@ -335,6 +396,10 @@ export function activate(context: vscode.ExtensionContext): void {
         return disconnect();
       case "daily":
         return (await client()).daily();
+      case "dailyCalendar":
+        return (await client()).dailyCalendar(textInput(data.month));
+      case "problemRatings":
+        return problemRatings.get(data.force === true);
       case "problems": {
         const page = typeof data.page === "number" && Number.isSafeInteger(data.page) && data.page > 0
           ? Math.min(data.page, 1000) : 1;
@@ -347,6 +412,45 @@ export function activate(context: vscode.ExtensionContext): void {
           limit: pageSize
         });
         return { ...result, page, pageSize };
+      }
+      case "legacyRecheckFailures": {
+        if (!vscode.workspace.isTrusted) throw new Error("Trust this workspace in VS Code to find Legacy Recheck results.");
+        const directories = (vscode.workspace.workspaceFolders ?? [])
+          .filter(folder => folder.uri.scheme === "file").map(folder => folder.uri.fsPath);
+        const { accountFingerprint, failures } = await readLegacyFailures(directories);
+        if (!failures.length) return [];
+        const connectedAccount = account;
+        const sameAccount = connectedAccount && accountFingerprint === sourceSha256(connectedAccount.trim().toLowerCase());
+        const api = await client();
+        const refs = await api.problemsById(failures.map(entry => entry.id)).catch(() => []);
+        const problems = new Map(refs.map(problem => [problem.id, problem]));
+        const slugs = sameAccount ? failures.flatMap(entry => {
+          const slug = problems.get(entry.id)?.slug;
+          return slug && entry.judgeId ? [slug] : [];
+        }) : [];
+        const latest = connectedAccount && slugs.length
+          ? await api.latestAcceptedSubmissionIds(slugs, connectedAccount).catch(() => undefined)
+          : undefined;
+        return failures.flatMap(({ id, verdict, judgeId }) => {
+          const problem = problems.get(id);
+          const accepted = latest && account === connectedAccount && problem ? latest.get(problem.slug) : undefined;
+          if (accepted && judgeId && BigInt(accepted) > BigInt(judgeId)) return [];
+          return [{ ...problem, id, recheckVerdict: verdict }];
+        });
+      }
+      case "openLegacySource": {
+        requireTrust();
+        const id = textInput(data.id);
+        if (!/^[1-9]\d*$/.test(id)) throw new Error("Enter a valid LeetCode problem number.");
+        for (const folder of vscode.workspace.workspaceFolders ?? []) {
+          const uri = vscode.Uri.joinPath(folder.uri, `${id}.cpp`);
+          const info = await vscode.workspace.fs.stat(uri).then(file => file, () => undefined);
+          if (info && (info.type & vscode.FileType.File)) {
+            await vscode.window.showTextDocument(uri, { viewColumn: vscode.ViewColumn.Beside });
+            return true;
+          }
+        }
+        throw new Error(`Could not find ${id}.cpp in the workspace.`);
       }
       case "contests":
         return (await client()).contests();
@@ -378,10 +482,12 @@ export function activate(context: vscode.ExtensionContext): void {
         return true;
       case "runLocal":
       case "runRemote":
+      case "pushGitHub":
       case "submit": {
         const problem = await details(problemReference(data));
         const document = solutionFor(problem);
         if (!document) throw new Error("Open the C++ solution for this problem first.");
+        if (action === "pushGitHub") return pushSolutionDocument(document);
         return vscode.commands.executeCommand(`${prefix}.${action}`, document.uri);
       }
       default:
@@ -389,12 +495,33 @@ export function activate(context: vscode.ExtensionContext): void {
     }
   }
 
+  function selectedDocument(uri?: SolutionTarget): vscode.TextDocument | undefined {
+    return uri ? vscode.workspace.textDocuments.find(candidate => candidate.uri.toString() === uri.toString())
+      : vscode.window.activeTextEditor?.document;
+  }
+
   function activeDocument(uri?: SolutionTarget): vscode.TextDocument {
-    const active = vscode.window.activeTextEditor?.document;
-    const doc = uri ? vscode.workspace.textDocuments.find(candidate => candidate.uri.toString() === uri.toString())
-      : active?.languageId === "cpp" ? active : undefined;
+    const doc = selectedDocument(uri);
     if (!doc || doc.languageId !== "cpp" || doc.isClosed) throw new Error("Open a LeetCode C++ solution first.");
     return doc;
+  }
+
+  async function pushSolutionDocument(document: vscode.TextDocument): Promise<void> {
+    if (document.isClosed || !isPublishableSolution(document)) {
+      throw new Error("Open a solution file in a trusted LeetCode workspace first.");
+    }
+    if (document.isDirty && (!await document.save() || document.isDirty)) {
+      throw new Error("Save the solution before pushing it to GitHub.");
+    }
+    const filename = path.basename(document.fileName);
+    const result = await vscode.window.withProgress(
+      { location: vscode.ProgressLocation.Notification, title: `Pushing ${filename} to GitHub` },
+      () => pushSolutionToGitHub(document.uri.fsPath)
+    );
+    const message = result.alreadyPushed ? `${filename} is already on GitHub.` : `Pushed ${filename} to GitHub.`;
+    void vscode.window.showInformationMessage(message, "View on GitHub").then(action => {
+      if (action === "View on GitHub") void vscode.env.openExternal(vscode.Uri.parse(result.url));
+    });
   }
 
   async function activeProblem(doc: vscode.TextDocument): Promise<Problem> {
@@ -407,6 +534,30 @@ export function activate(context: vscode.ExtensionContext): void {
     const problem = problems.find(problem => problem.id === id);
     if (!problem) throw new Error(`Couldn't find LeetCode problem ${id}. Open it from the LeetCode sidebar to link this solution.`);
     return details(problem, api);
+  }
+
+  function showRuntimeDiagnostic(source: RemoteSource | undefined, result: Verdict): void {
+    if (!source || !result.runtimeLocation) return;
+    const { document, submission, version } = source;
+    if (document.isClosed || document.version !== version || latestSources.get(document) !== source) return;
+    const { line, column, message } = result.runtimeLocation;
+    const submittedLine = submission.code.split(/\r\n|\r|\n/)[line - 1];
+    if (submittedLine === undefined) return;
+    const character = column === undefined ? 0 : characterAtByteColumn(submittedLine, column);
+    if (character === undefined) return;
+    const offset = submission.sourceOffset(line - 1, character);
+    if (offset === undefined) return;
+    const position = document.positionAt(offset);
+    const originalLine = document.lineAt(position.line);
+    if (originalLine.isEmptyOrWhitespace) return;
+    const start = column === undefined || position.character >= originalLine.text.length
+      ? originalLine.firstNonWhitespaceCharacterIndex : position.character;
+    const range = new vscode.Range(position.line, start, position.line, originalLine.text.length);
+    const cause = plain(message).trim();
+    const diagnostic = new vscode.Diagnostic(range, cause ? `Runtime Error: ${cause}` : "Runtime Error",
+      vscode.DiagnosticSeverity.Error);
+    diagnostic.source = "LeetCode";
+    runtimeDiagnostics.set(document.uri, [diagnostic]);
   }
 
   function showVerdict(run: ResultRun, title: string, result: Verdict): void {
@@ -432,6 +583,10 @@ export function activate(context: vscode.ExtensionContext): void {
     const cases = result.cases?.length ? result.cases : Object.values(aggregate).some(value => value !== undefined)
       ? [{ ...aggregate, label: run.snapshot.mode === "submit" ? "Reported case" : "Run output" }] : undefined;
     updateResult(run, { title, status, tone, busy: false, passed, total, runtime, memory, judgeId: id, detail, cases });
+    showRuntimeDiagnostic(run.source, result);
+    if (status === "Accepted" && run.submission && run.submission.account === account) {
+      dashboard.problemSolved(run.submission.slug);
+    }
   }
 
   async function judge(mode: "submit" | "examples" | "custom", uri?: SolutionTarget): Promise<void> {
@@ -439,14 +594,20 @@ export function activate(context: vscode.ExtensionContext): void {
     const doc = activeDocument(uri);
     const key = doc.uri.toString();
     if (running.has(key)) throw new Error("A LeetCode request for this solution is already running.");
+    clearRuntimeDiagnostic(doc);
     const run = beginResult(mode === "submit" ? "submit" : "test",
       mode === "submit" ? "Submitting to LeetCode" : "Running on LeetCode", doc);
     running.add(key);
     try {
-      const code = submissionSource(doc.getText());
+      const submission = mappedSubmissionSource(doc.getText());
+      const source = { document: doc, version: doc.version, submission };
+      run.source = source;
+      latestSources.set(doc, source);
+      const { code } = submission;
       const problem = await activeProblem(doc);
       updateResult(run, { title: problem.title });
       const remote = await client(true);
+      if (mode === "submit" && account) run.submission = { slug: problem.slug, account };
       const examples = mode === "examples" ? problem.exampleTestcaseList : undefined;
       const input = mode === "custom" ? await vscode.env.clipboard.readText() :
         examples?.join("\n") || problem.exampleInputs;
@@ -482,6 +643,8 @@ export function activate(context: vscode.ExtensionContext): void {
 
   command("signIn", signIn);
   command("setupChrome", setupChrome);
+  command("legacyRecheck", async () => recheckLegacySolutions(() => client(true), output));
+  command("legacyContinue", async () => recheckLegacySolutions(() => client(true), output, true));
   command("importSession", importSession);
   command("disconnect", disconnect);
   command("practice", async () => dashboard.navigate("practice"));
@@ -508,19 +671,26 @@ export function activate(context: vscode.ExtensionContext): void {
     void vscode.window.showInformationMessage("Copied submission code.");
   });
   command("submit", (uri?: SolutionTarget) => judge("submit", uri));
+  command("pushGitHub", async (uri?: SolutionTarget) => {
+    const document = selectedDocument(uri);
+    if (!document) throw new Error("Open a LeetCode solution file first.");
+    await pushSolutionDocument(document);
+  });
   command("runRemote", (uri?: SolutionTarget) => judge("examples", uri));
   command("runCustom", (uri?: SolutionTarget) => judge("custom", uri));
   command("checkVerdict", async (judgeId?: string) => {
     const previous = displayedRun;
-    const id = judgeId ?? await vscode.window.showInputBox({ title: "LeetCode Judge ID", value: lastJudgeId });
-    if (!id?.trim()) return;
-    const known = judgeId && previous?.snapshot.judgeId === judgeId ? previous : undefined;
+    const id = (judgeId ?? await vscode.window.showInputBox({ title: "LeetCode Judge ID", value: lastJudgeId }))?.trim();
+    if (!id) return;
+    const known = previous?.snapshot.judgeId === id ? previous : undefined;
     const document = vscode.workspace.textDocuments.find(doc => doc.uri.toString() === known?.document?.toString());
     const run = beginResult(known?.snapshot.mode ?? "verdict", "Checking LeetCode verdict", document,
       known?.snapshot.title ?? "LeetCode verdict");
+    run.submission = known?.submission;
+    run.source = known?.source;
     try {
       const api = await client(true);
-      const verdict = await busy("Checking LeetCode verdict", signal => api.checkVerdict(id.trim(), signal));
+      const verdict = await busy("Checking LeetCode verdict", signal => api.checkVerdict(id, signal));
       showVerdict(run, run.snapshot.title, verdict);
     } catch (error) {
       reportRunError(run, error);

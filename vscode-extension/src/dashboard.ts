@@ -23,6 +23,11 @@ export class Dashboard implements vscode.Disposable {
     return this.panel?.viewColumn;
   }
 
+  reveal(): void {
+    if (this.panel) this.panel.reveal(this.panel.viewColumn);
+    else this.navigate("practice");
+  }
+
   navigate(route: Route, problem?: ProblemRef, column?: vscode.ViewColumn): void {
     this.navigation = { type: "navigate", route, problem };
     if (!this.panel) {
@@ -37,6 +42,10 @@ export class Dashboard implements vscode.Disposable {
     if (this.ready) void this.panel?.webview.postMessage({ type: "accountChanged" });
   }
 
+  problemSolved(slug: string): void {
+    if (this.ready) void this.panel?.webview.postMessage({ type: "problemSolved", slug });
+  }
+
   dispose(): void {
     this.panel?.dispose();
   }
@@ -49,11 +58,30 @@ export class Dashboard implements vscode.Disposable {
     );
     this.panel = panel;
     panel.iconPath = vscode.Uri.joinPath(resources, "activity.svg");
+    let wasVisible = panel.visible;
+    let wasFocused = vscode.window.state.focused;
+    let resumeOnReady = false;
+    const resume = (): void => {
+      if (this.panel !== panel || !panel.visible) return;
+      resumeOnReady = !this.ready;
+      if (this.ready) void panel.webview.postMessage({ type: "resume" });
+    };
+    const viewState = panel.onDidChangeViewState(({ webviewPanel }) => {
+      const becameVisible = webviewPanel.visible && !wasVisible;
+      wasVisible = webviewPanel.visible;
+      if (becameVisible) resume();
+    });
+    const windowState = vscode.window.onDidChangeWindowState(({ focused }) => {
+      const regainedFocus = focused && !wasFocused;
+      wasFocused = focused;
+      if (regainedFocus) resume();
+    });
     const inbox = panel.webview.onDidReceiveMessage((message: unknown) => {
       if (!message || typeof message !== "object" || !("type" in message)) return;
       if (message.type === "ready") {
         this.ready = true;
         void panel.webview.postMessage(this.navigation);
+        if (resumeOnReady) resume();
         return;
       }
       if (message.type !== "request" || !("id" in message) || typeof message.id !== "number" ||
@@ -71,6 +99,8 @@ export class Dashboard implements vscode.Disposable {
     });
     panel.onDidDispose(() => {
       inbox.dispose();
+      viewState.dispose();
+      windowState.dispose();
       if (this.panel === panel) {
         this.panel = undefined;
         this.ready = false;
