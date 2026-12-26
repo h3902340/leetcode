@@ -1,4 +1,5 @@
 #include <bitset>
+#include <vector>
 
 
 using namespace std;
